@@ -1,0 +1,184 @@
+{
+  "extDescription": "Balayez en arrière pour fermer un onglet ouvert depuis un lien et revenir à l’onglet d’origine, comme dans Arc.",
+  "cmdStashTab": "Mettre de côté l’onglet actuel",
+  "cmdStashGroup": "Mettre de côté le groupe de l’onglet actuel",
+  "common": {
+    "cancel": "Annuler",
+    "save": "Enregistrer",
+    "delete": "Supprimer",
+    "open": "Ouvrir",
+    "add": "Ajouter",
+    "untitled": "Sans titre"
+  },
+  "menu": {
+    "stashTab": "Mettre l’onglet de côté",
+    "stashQuote": "Mettre de côté avec une citation…",
+    "stashLink": "Mettre le lien de côté"
+  },
+  "action": {
+    "stash": "Mettre cet onglet de côté",
+    "settings": "Ouvrir les réglages"
+  },
+  "options": {
+    "title": "Tabivore — Réglages",
+    "language": "Langue",
+    "languageAuto": "Automatique (langue du navigateur)",
+    "languageHint": "S’applique aux pages et aux messages de l’extension. Le nom et les descriptions des raccourcis dans la liste des extensions de Chrome suivent la langue du navigateur.",
+    "theme": "Thème",
+    "themeAuto": "Automatique (comme le système)",
+    "themeLight": "Clair (jour)",
+    "themeDark": "Sombre (nuit)",
+    "timeFormat": "Format de l’heure",
+    "timeAuto": "Automatique (selon la langue)",
+    "time24": "24 heures (14:05)",
+    "time12": "12 heures (2:05 PM)",
+    "swipeClose": "Fermer l’onglet par un balayage arrière",
+    "threshold": "Longueur du balayage : $1 px",
+    "thresholdHint": "Plus la valeur est basse, plus un balayage court suffit pour fermer l’onglet.",
+    "invert": "Inverser la direction",
+    "invertHint": "À activer si le « Défilement naturel » est désactivé dans macOS et que le geste se déclenche quand vos doigts vont dans l’autre sens.",
+    "excluded": "Sites où le geste est désactivé (un par ligne)",
+    "autoArchive": "Archiver automatiquement les onglets inactifs",
+    "after": "Après",
+    "archiveHint": "Les onglets que vous n’avez pas ouverts depuis plus longtemps que la durée choisie passent sur l’étagère, marqués « archivage auto », puis se ferment. L’onglet actif, les onglets épinglés, groupés ou qui émettent du son ne sont pas touchés.",
+    "storageLimited": "Stockage : $1 utilisés sur $2",
+    "storageNoLimit": "Stockage : $1 utilisés, sans limite",
+    "liftLimit": "Lever la limite de stockage",
+    "liftHint": "Par défaut, l’extension stocke au plus 10 Mo, soit environ 30 000 onglets mis de côté. Quand la place manque, les nouveaux onglets ne sont pas mis de côté, un message s’affiche et rien n’est perdu. Si vous l’activez, il n’y a plus de limite et les données de l’extension peuvent occuper autant d’espace disque que nécessaire. Activez-le seulement si vous mettez de côté un très grand nombre d’onglets. Une fois désactivé, ce qui est enregistré est conservé, mais tant que les données dépassent 10 Mo, on ne peut plus rien ajouter, seulement supprimer.",
+    "sectionSwipe": "Balayage arrière",
+    "sectionShelf": "Étagère",
+    "sectionLook": "Apparence",
+    "sectionData": "Données",
+    "iconClick": "Un clic sur l’icône de la barre met l’onglet de côté",
+    "iconClickHint": "Activé : un clic place l’onglet actuel sur l’étagère. Désactivé : l’icône ouvre ces réglages.",
+    "closeAfterStash": "Fermer l’onglet après l’avoir mis de côté",
+    "closeAfterStashHint": "Libère la mémoire de l’onglet. Désactivé par défaut : l’onglet reste ouvert et une entrée apparaît sur l’étagère.",
+    "shortcuts": "Raccourcis clavier",
+    "shortcutNone": "non défini",
+    "shortcutsChange": "Modifier les raccourcis…"
+  },
+  "backup": {
+    "title": "Sauvegarde",
+    "hint": "L’export enregistre dans un fichier JSON vos sites favoris, les onglets et groupes mis de côté, ainsi que les réglages. L’import les restaure ou les transfère vers un autre navigateur.",
+    "export": "Exporter en JSON",
+    "found": "Dans le fichier — sites : $1, onglets : $2, groupes : $3",
+    "merge": "Ajouter à l’existant",
+    "replace": "Remplacer l’existant",
+    "replaceHint": "Ajouter conserve tout ce que vous avez et vos réglages. Remplacer supprime vos sites, onglets et groupes actuels et applique les réglages du fichier.",
+    "doneMerge": "Terminé. Les données du fichier ont été ajoutées",
+    "doneReplace": "Terminé. Vos données ont été remplacées par celles du fichier",
+    "failed": "Rien n’a été modifié. $1",
+    "errFormat": "Ce n’est pas un fichier de sauvegarde d’Tabivore",
+    "errVersion": "Le fichier provient d’une version plus récente de l’extension. Mettez-la à jour et réessayez",
+    "errEmpty": "Le fichier ne contient rien à importer",
+    "import": "Importer depuis JSON…"
+  },
+  "feedback": {
+    "title": "Commentaires et diagnostic",
+    "lead": "Quelque chose ne marche pas ? Envoyez un rapport. Il contient la version, vos réglages et les erreurs récentes, sans adresses web, titres de pages ni notes. Rien n’est envoyé automatiquement : c’est vous qui décidez où il va.",
+    "copy": "Copier le rapport",
+    "copied": "Copié dans le presse-papiers",
+    "save": "Enregistrer dans un fichier",
+    "show": "Voir ce que contient le rapport",
+    "errors": "Erreurs enregistrées sur cet ordinateur : $1",
+    "clear": "Effacer le journal",
+    "send": "Signaler un problème…",
+    "sendHint": "Le rapport est copié. Collez-le dans le formulaire qui s’est ouvert."
+  },
+  "err": {
+    "cantStashTab": "Cet onglet ne peut pas être mis de côté",
+    "cantStashLink": "Ce lien ne peut pas être mis de côté",
+    "notInGroup": "Cet onglet n’est pas dans un groupe",
+    "groupClosed": "Le groupe est déjà fermé",
+    "noStashableInGroup": "Le groupe ne contient aucun onglet pouvant être mis de côté",
+    "groupDeleted": "Ce groupe a déjà été supprimé",
+    "groupEmpty": "Ce groupe ne contient aucun onglet",
+    "noReply": "L’extension n’a pas répondu. Réessayez",
+    "stashFailed": "Impossible de mettre de côté",
+    "generic": "Un problème est survenu. Réessayez",
+    "quota": "Espace de stockage insuffisant. Supprimez des éléments de l’étagère ou levez la limite dans les réglages",
+    "enterAddress": "Saisissez l’adresse d’un site, par exemple github.com"
+  },
+  "note": {
+    "title": "Mettre de côté avec une note",
+    "placeholder": "Note : pourquoi le garder",
+    "label": "Note",
+    "hint": "$1 pour mettre de côté",
+    "stash": "Mettre de côté",
+    "saved": "Mis de côté"
+  },
+  "newtab": {
+    "title": "Nouvel onglet",
+    "search": "Rechercher ou saisir une adresse",
+    "settings": "Réglages"
+  },
+  "sites": {
+    "title": "Sites favoris",
+    "edit": "Modifier $1",
+    "empty": "Ajoutez les sites que vous ouvrez le plus souvent. Ils seront toujours à portée de main et n’utiliseront pas de mémoire."
+  },
+  "suggest": {
+    "label": "Souvent visités",
+    "add": "Ajouter aux sites favoris : $1",
+    "dismiss": "Ne plus suggérer $1"
+  },
+  "site": {
+    "new": "Nouveau site",
+    "edit": "Modifier le site",
+    "address": "Adresse",
+    "name": "Nom",
+    "enableHistory": "Suggérer des adresses depuis l’historique",
+    "historyHint": "Chrome demandera l’autorisation d’accéder à l’historique. Elle ne sert qu’aux suggestions."
+  },
+  "shelf": {
+    "title": "Étagère",
+    "empty": "Mettez de côté un onglet ou un groupe depuis le menu de l’extension : il sera conservé ici avec sa date.",
+    "emptyWithShortcut": "Mettez de côté un onglet ($1) ou un groupe depuis le menu de l’extension : il sera conservé ici avec sa date.",
+    "openNow": "Ouvert maintenant :",
+    "stashGroup": "Mettre de côté"
+  },
+  "group": {
+    "name": "Nom du groupe",
+    "rename": "Renommer le groupe",
+    "delete": "Supprimer le groupe"
+  },
+  "stashed": {
+    "title": "Onglets mis de côté",
+    "auto": "archivage auto",
+    "editNote": "Modifier la note",
+    "addNote": "Ajouter une note",
+    "remove": "Retirer de l’étagère",
+    "collapse": "Réduire",
+    "expand": "Tout afficher",
+    "quote": "citation",
+    "note": "note",
+    "counter": "$1 / $2 · $3 pour enregistrer"
+  },
+  "bookmarks": {
+    "title": "Favoris",
+    "search": "Rechercher dans les favoris",
+    "none": "Aucun résultat.",
+    "bar": "Barre de favoris",
+    "other": "Autres favoris",
+    "mobile": "Favoris sur mobile"
+  },
+  "bytes": {
+    "b": "$1 o",
+    "kb": "$1 Ko",
+    "mb": "$1 Mo"
+  },
+  "plural": {
+    "tabs": {
+      "one": "$1 onglet",
+      "other": "$1 onglets"
+    },
+    "hours": {
+      "one": "$1 heure",
+      "other": "$1 heures"
+    },
+    "days": {
+      "one": "$1 jour",
+      "other": "$1 jours"
+    }
+  }
+}

@@ -1,0 +1,53 @@
+<script lang="ts">
+  import { t } from '@/lib/t';
+  import { countBookmarks } from '@/lib/shelf';
+  import Favicon from '@/lib/ui/Favicon.svelte';
+  import Icon from '@/lib/ui/Icon.svelte';
+  import BookmarkNode from './BookmarkNode.svelte';
+
+  type Node = chrome.bookmarks.BookmarkTreeNode;
+
+  // Looked up when shown, so the names follow a language change.
+  const rootTitle = (id: string): string | undefined =>
+    ({ '1': t('bookmarks.bar'), '2': t('bookmarks.other'), '3': t('bookmarks.mobile') })[id];
+
+  let {
+    node,
+    open,
+    ontoggle,
+    root = false,
+  }: { node: Node; open: string[]; ontoggle: (id: string) => void; root?: boolean } = $props();
+
+  const isOpen = $derived(open.includes(node.id));
+  const title = $derived((root && rootTitle(node.id)) || node.title || t('common.untitled'));
+</script>
+
+{#if node.url}
+  <a class="row leaf" href={node.url} title={node.url}>
+    <Favicon url={node.url} title={node.title} size={16} />
+    <span class="grow ellipsis">{node.title || node.url}</span>
+  </a>
+{:else}
+  <button class="row folder" class:root onclick={() => ontoggle(node.id)} aria-expanded={isOpen}>
+    <span class="chevron"><Icon name={isOpen ? 'chevron-down' : 'chevron-right'} size={14} /></span>
+    <Icon name="folder" />
+    <span class="grow ellipsis">{title}</span>
+    <span class="muted">{countBookmarks(node)}</span>
+  </button>
+  {#if isOpen}
+    <div class="children">
+      {#each node.children ?? [] as child (child.id)}
+        <BookmarkNode node={child} {open} {ontoggle} />
+      {/each}
+    </div>
+  {/if}
+{/if}
+
+<style>
+  .row { padding: 5px 6px; gap: 8px; }
+  .folder { width: 100%; border: 0; text-align: left; border-radius: 8px; }
+  .folder.root { font-weight: 700; }
+  .chevron { color: var(--muted); display: inline-flex; }
+  .children { margin-left: 16px; }
+  .leaf { padding-left: 28px; }
+</style>

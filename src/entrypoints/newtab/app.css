@@ -1,0 +1,80 @@
+@import '../../lib/ui/fonts.css';
+
+:root {
+  --font: 'Nunito Sans', -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
+  /* `light-dark()` follows the page's color-scheme: the system's, or the one chosen in the settings. */
+  color-scheme: light dark;
+  --page: light-dark(#f1f0ec, #1c1c1e);
+  --card: light-dark(#ffffff, #2a2a2d);
+  --soft: light-dark(#f6f5f1, #232325);
+  --border: light-dark(rgba(0, 0, 0, 0.1), rgba(255, 255, 255, 0.12));
+  --border-strong: light-dark(rgba(0, 0, 0, 0.22), rgba(255, 255, 255, 0.28));
+  --text: light-dark(#1d1d1f, #f5f5f7);
+  --secondary: light-dark(#5f5f65, #b4b4ba);
+  --muted: light-dark(#8a8a8f, #8d8d93);
+  --hover: light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.07));
+  --accent: light-dark(#0a74ff, #4d9bff);
+  --danger: light-dark(#d63e34, #ff6a5e);
+  --av0-bg: light-dark(#fceaea, #791f1f); --av0-fg: light-dark(#791f1f, #f7c1c1);
+  --av1-bg: light-dark(#f1efe8, #444441); --av1-fg: light-dark(#2c2c2a, #d3d1c7);
+  --av2-bg: light-dark(#e6f1fb, #0c447c); --av2-fg: light-dark(#0c447c, #b5d4f4);
+  --av3-bg: light-dark(#eeedfe, #3c3489); --av3-fg: light-dark(#3c3489, #cecbf6);
+  --av4-bg: light-dark(#faece7, #712b13); --av4-fg: light-dark(#712b13, #f5c4b3);
+  --av5-bg: light-dark(#e1f5ee, #085041); --av5-fg: light-dark(#085041, #9fe1cb);
+  --av6-bg: light-dark(#faeeda, #633806); --av6-fg: light-dark(#633806, #fac775);
+  --av7-bg: light-dark(#fbeaf0, #72243e); --av7-fg: light-dark(#72243e, #f4c0d1);
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text);
+  font: 400 14px/1.45 var(--font);
+}
+main { max-width: 1040px; margin: 0 auto; padding: 40px 24px 64px; display: grid; gap: 28px; }
+h2 {
+  display: flex; align-items: center; gap: 6px;
+  margin: 0 0 10px; font-size: 15px; font-weight: 700; color: var(--secondary);
+}
+a { color: inherit; text-decoration: none; }
+button {
+  font: inherit; font-weight: 600; color: inherit; cursor: pointer;
+  background: transparent; border: 1px solid var(--border-strong); border-radius: 8px;
+  padding: 3px 10px;
+}
+button:hover { background: var(--hover); }
+button.icon { border: 0; padding: 4px; border-radius: 6px; color: var(--muted); display: inline-flex; }
+button.icon:hover { color: var(--text); }
+input {
+  font: inherit; color: var(--text); background: var(--card);
+  border: 1px solid var(--border-strong); border-radius: 8px; padding: 7px 10px; width: 100%;
+}
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; }
+.muted { color: var(--muted); font-size: 12px; font-weight: 400; }
+.ellipsis { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.empty { color: var(--muted); padding: 10px 8px; }
+
+.row { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 8px; }
+.row:hover { background: var(--hover); }
+.row .grow { flex: 1; min-width: 0; }
+/* the name of a tab, a bookmark or a group's page: the first line of a row */
+.row .grow > .ellipsis:first-child { font-weight: 600; }
+.row .remove { opacity: 0; }
+.row:hover .remove, .row:focus-within .remove { opacity: 1; }
+
+.fav { flex: none; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; overflow: hidden; }
+.fav img { width: 100%; height: 100%; display: block; }
+.fav.letter-0 { background: var(--av0-bg); color: var(--av0-fg); }
+.fav.letter-1 { background: var(--av1-bg); color: var(--av1-fg); }
+.fav.letter-2 { background: var(--av2-bg); color: var(--av2-fg); }
+.fav.letter-3 { background: var(--av3-bg); color: var(--av3-fg); }
+.fav.letter-4 { background: var(--av4-bg); color: var(--av4-fg); }
+.fav.letter-5 { background: var(--av5-bg); color: var(--av5-fg); }
+.fav.letter-6 { background: var(--av6-bg); color: var(--av6-fg); }
+.fav.letter-7 { background: var(--av7-bg); color: var(--av7-fg); }
+
+.cols { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+@media (max-width: 860px) { .cols { grid-template-columns: minmax(0, 1fr); } }

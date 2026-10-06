@@ -1,0 +1,181 @@
+{
+  "extDescription": "向后滑动即可关闭通过链接打开的标签页，并返回来源标签页，就像在 Arc 中一样。",
+  "cmdStashTab": "搁置当前标签页",
+  "cmdStashGroup": "搁置当前标签页所在的分组",
+  "common": {
+    "cancel": "取消",
+    "save": "保存",
+    "delete": "删除",
+    "open": "打开",
+    "add": "添加",
+    "untitled": "未命名"
+  },
+  "menu": {
+    "stashTab": "搁置标签页",
+    "stashQuote": "带引用搁置…",
+    "stashLink": "搁置链接"
+  },
+  "action": {
+    "stash": "搁置此标签页",
+    "settings": "打开设置"
+  },
+  "options": {
+    "title": "Tabivore — 设置",
+    "language": "语言",
+    "languageAuto": "自动（浏览器语言）",
+    "languageHint": "适用于扩展的页面和提示信息。Chrome 扩展列表中的名称和快捷键说明仍使用浏览器语言。",
+    "theme": "主题",
+    "themeAuto": "自动（跟随系统）",
+    "themeLight": "浅色（白天）",
+    "themeDark": "深色（夜间）",
+    "timeFormat": "时间格式",
+    "timeAuto": "自动（按语言）",
+    "time24": "24 小时制（14:05）",
+    "time12": "12 小时制（下午 2:05）",
+    "swipeClose": "向后滑动关闭标签页",
+    "threshold": "滑动距离：$1 px",
+    "thresholdHint": "数值越小，越短的滑动就能关闭标签页。",
+    "invert": "反转方向",
+    "invertHint": "如果 macOS 中关闭了“自然滚动”，且手势在手指反方向移动时才触发，请开启此项。",
+    "excluded": "禁用手势的网站（每行一个）",
+    "autoArchive": "自动归档不活跃的标签页",
+    "after": "闲置超过",
+    "archiveHint": "超过所选时间未打开的标签页会移到搁置区，并标记为“自动归档”，然后关闭。当前标签页、已固定的、在分组中的以及正在播放声音的标签页不会被处理。",
+    "storageLimited": "存储空间：已用 $1，上限 $2",
+    "storageNoLimit": "存储空间：已用 $1，无上限",
+    "liftLimit": "取消存储空间上限",
+    "liftHint": "默认情况下，扩展最多存储 10 MB 数据，约可保存 30000 个搁置的标签页。空间用完后，新的标签页不会被搁置，你会看到提示，且不会丢失任何内容。开启后将不再设上限，扩展的数据可以按需占用磁盘空间。仅在需要搁置大量标签页时才开启。关闭后，已保存的内容会保留，但数据超过 10 MB 时无法再添加新内容，只能删除。",
+    "sectionSwipe": "滑动返回",
+    "sectionShelf": "搁置架",
+    "sectionLook": "外观",
+    "sectionData": "数据",
+    "iconClick": "点击工具栏图标即搁置标签页",
+    "iconClickHint": "开启：点击一下就把当前标签页放到搁置架上。关闭：点击图标会打开这些设置。",
+    "closeAfterStash": "搁置后关闭标签页",
+    "closeAfterStashHint": "可释放标签页占用的内存。默认关闭：标签页保持打开，搁置架上只会多出一条记录。",
+    "shortcuts": "键盘快捷键",
+    "shortcutNone": "未设置",
+    "shortcutsChange": "更改快捷键…"
+  },
+  "backup": {
+    "title": "备份",
+    "hint": "导出会把常用网站、搁置的标签页和标签组以及设置保存为 JSON 文件。导入可以恢复它们，或迁移到另一个浏览器。",
+    "export": "导出为 JSON",
+    "found": "文件中 — 网站：$1，标签页：$2，标签组：$3",
+    "merge": "添加到现有内容",
+    "replace": "替换现有内容",
+    "replaceHint": "添加会保留你现有的全部内容和设置。替换会删除当前的网站、标签页和标签组，并应用文件中的设置。",
+    "doneMerge": "完成。已添加文件中的数据",
+    "doneReplace": "完成。已用文件中的数据替换你的数据",
+    "failed": "未做任何更改。$1",
+    "errFormat": "这不是 Tabivore 的备份文件",
+    "errVersion": "该文件来自更新版本的扩展。请更新扩展后重试",
+    "errEmpty": "文件中没有可导入的内容",
+    "import": "从 JSON 导入…"
+  },
+  "feedback": {
+    "title": "反馈与诊断",
+    "lead": "遇到问题？发送一份报告。其中只有版本、你的设置和最近的错误，不含网址、页面标题或笔记。不会自动发送任何内容，由你决定发到哪里。",
+    "copy": "复制报告",
+    "copied": "已复制到剪贴板",
+    "save": "保存为文件",
+    "show": "查看报告内容",
+    "errors": "此电脑上记录的错误：$1",
+    "clear": "清除日志",
+    "send": "报告问题…",
+    "sendHint": "报告已复制，请粘贴到打开的表单中。"
+  },
+  "err": {
+    "cantStashTab": "无法搁置此标签页",
+    "cantStashLink": "无法搁置此链接",
+    "notInGroup": "此标签页不在任何分组中",
+    "groupClosed": "该分组已关闭",
+    "noStashableInGroup": "该分组中没有可搁置的标签页",
+    "groupDeleted": "该分组已被删除",
+    "groupEmpty": "该分组中没有标签页",
+    "noReply": "扩展没有响应，请重试",
+    "stashFailed": "无法搁置",
+    "generic": "出了点问题，请重试",
+    "quota": "存储空间不足。请从搁置区删除一些内容，或在设置中取消上限",
+    "enterAddress": "请输入网站地址，例如 github.com"
+  },
+  "note": {
+    "title": "带备注搁置",
+    "placeholder": "备注：为什么要保存它",
+    "label": "备注",
+    "hint": "$1 搁置",
+    "stash": "搁置",
+    "saved": "已搁置"
+  },
+  "newtab": {
+    "title": "新标签页",
+    "search": "搜索或输入网址",
+    "settings": "设置"
+  },
+  "sites": {
+    "title": "常用网站",
+    "edit": "编辑 $1",
+    "empty": "添加你最常打开的网站。它们随时可用，且不占用内存。"
+  },
+  "suggest": {
+    "label": "经常访问",
+    "add": "添加到常用网站：$1",
+    "dismiss": "不再推荐 $1"
+  },
+  "site": {
+    "new": "新建网站",
+    "edit": "编辑网站",
+    "address": "网址",
+    "name": "名称",
+    "enableHistory": "根据历史记录提示网址",
+    "historyHint": "Chrome 会请求访问历史记录的权限，仅用于提示。"
+  },
+  "shelf": {
+    "title": "搁置区",
+    "empty": "从扩展菜单搁置标签页或分组后，它会连同日期保存在这里。",
+    "emptyWithShortcut": "从扩展菜单搁置标签页（$1）或分组后，它会连同日期保存在这里。",
+    "openNow": "当前已打开：",
+    "stashGroup": "搁置"
+  },
+  "group": {
+    "name": "分组名称",
+    "rename": "重命名分组",
+    "delete": "删除分组"
+  },
+  "stashed": {
+    "title": "已搁置的标签页",
+    "auto": "自动归档",
+    "editNote": "编辑备注",
+    "addNote": "添加备注",
+    "remove": "从搁置区移除",
+    "collapse": "收起",
+    "expand": "显示全部",
+    "quote": "引用",
+    "note": "备注",
+    "counter": "$1 / $2 · $3 保存"
+  },
+  "bookmarks": {
+    "title": "书签",
+    "search": "搜索书签",
+    "none": "未找到任何内容。",
+    "bar": "书签栏",
+    "other": "其他书签",
+    "mobile": "移动设备书签"
+  },
+  "bytes": {
+    "b": "$1 B",
+    "kb": "$1 KB",
+    "mb": "$1 MB"
+  },
+  "plural": {
+    "tabs": {
+      "other": "$1 个标签页"
+    },
+    "hours": {
+      "other": "$1 小时"
+    },
+    "days": {
+      "other": "$1 天"
+    }
+  }
+}

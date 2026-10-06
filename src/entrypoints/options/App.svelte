@@ -1,0 +1,299 @@
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import { archiveAfterOptions, describeSaveError, formatBytes } from '@/lib/shelf';
+  import { LANGUAGES, t } from '@/lib/t';
+  import { countOf, type BackupData } from '@/lib/backup';
+  import { clearErrorLog, errorLogItem, logError } from '@/lib/error-log';
+  import { clearGestureLog } from '@/lib/gesture-log';
+  import { FEEDBACK_URL, collectReport, downloadReport } from '@/lib/feedback';
+  import { applyImport, downloadBackup, parseBackupFile, type ImportMode } from '@/lib/backup-io';
+  import { DEFAULT_SETTINGS, STORAGE_SOFT_LIMIT, loadSettings, updateSettings, type Settings } from '@/lib/storage';
+
+  let settings = $state<Settings>({ ...DEFAULT_SETTINGS });
+  let hostsText = $state('');
+  let ready = $state(false);
+  let used = $state(0);
+  let shortcuts = $state<{ name: string; description: string; shortcut: string }[]>([]);
+
+  onMount(async () => {
+    settings = await loadSettings();
+    hostsText = settings.excludedHosts.join('\n');
+    used = await chrome.storage.local.getBytesInUse();
+    void refreshReport();
+    shortcuts = (await chrome.commands.getAll())
+      .filter((c) => c.name && !c.name.startsWith('_'))
+      .map((c) => ({ name: c.name!, description: c.description ?? '', shortcut: c.shortcut ?? '' }));
+    ready = true;
+  });
+
+  let report_text = $state('');
+  let errorCount = $state(0);
+  let feedbackNote = $state('');
+
+  async function refreshReport() {
+    report_text = await collectReport();
+    errorCount = (await errorLogItem.getValue()).reduce((n, e) => n + e.count, 0);
+  }
+
+  async function copyReport(note: string) {
+    await refreshReport();
+    await navigator.clipboard.writeText(report_text);
+    feedbackNote = note;
+  }
+
+  async function sendReport() {
+    await copyReport(t('feedback.sendHint'));
+    void chrome.tabs.create({ url: FEEDBACK_URL });
+  }
+
+  async function saveReport() {
+    await refreshReport();
+    downloadReport(report_text);
+  }
+
+  async function clearLog() {
+    await Promise.all([clearErrorLog(), clearGestureLog()]);
+    feedbackNote = '';
+    await refreshReport();
+  }
+
+  const openShortcuts = () => void chrome.tabs.create({ url: 'chrome://extensions/shortcuts' });
+
+  async function save() {
+    settings.excludedHosts = hostsText
+      .split('\n')
+      .map((host) => host.trim().toLowerCase())
+      .filter(Boolean);
+    const { enabled, threshold, invertDirection, excludedHosts } = $state.snapshot(settings);
+    await updateSettings({ enabled, threshold, invertDirection, excludedHosts });
+  }
+
+  const saveArchive = () =>
+    updateSettings({ autoArchive: settings.autoArchive, autoArchiveAfterHours: Number(settings.autoArchiveAfterHours) });
+
+  let fileInput = $state<HTMLInputElement>();
+  /** What the chosen file brings, waiting for the user to say add or replace. */
+  let incoming = $state<BackupData | null>(null);
+  let report = $state<{ text: string; failed: boolean } | null>(null);
+
+  async function chooseFile() {
+    const file = fileInput?.files?.[0];
+    if (fileInput) fileInput.value = ''; // so the same file can be chosen again
+    incoming = null;
+    if (!file) return;
+    const parsed = parseBackupFile(await file.text());
+    if (parsed.ok) {
+      incoming = parsed.data;
+      report = null;
+    } else {
+      const reasons = { format: t('backup.errFormat'), version: t('backup.errVersion'), empty: t('backup.errEmpty') };
+      report = { text: reasons[parsed.reason], failed: true };
+    }
+  }
+
+  async function runImport(mode: ImportMode) {
+    if (!incoming) return;
+    const data = $state.snapshot(incoming);
+    incoming = null;
+    try {
+      await applyImport(data, mode);
+      report = { text: mode === 'merge' ? t('backup.doneMerge') : t('backup.doneReplace'), failed: false };
+      used = await chrome.storage.local.getBytesInUse();
+    } catch (error) {
+      void logError('options', error);
+      report = { text: t('backup.failed', describeSaveError(error)), failed: true };
+    }
+  }
+
+  async function toggleStorageLimit() {
+    await updateSettings({ liftStorageLimit: settings.liftStorageLimit });
+    used = await chrome.storage.local.getBytesInUse();
+  }
+</script>
+
+<main>
+  <header>
+    <img src="/icon/96.png" alt="" width="48" height="48" />
+    <h1>Tabivore</h1>
+  </header>
+
+  {#if ready}
+    <section class="card">
+      <h2>{t('options.sectionSwipe')}</h2>
+      <label class="switch">
+        <input type="checkbox" bind:checked={settings.enabled} onchange={save} />
+        <span>{t('options.swipeClose')}</span>
+      </label>
+
+      <label class="field">
+        <span>{t('options.threshold', settings.threshold)}</span>
+        <input type="range" min="60" max="500" step="10" bind:value={settings.threshold} onchange={save} />
+        <small>{t('options.thresholdHint')}</small>
+      </label>
+
+      <div class="field">
+        <label class="switch">
+          <input type="checkbox" bind:checked={settings.invertDirection} onchange={save} />
+          <span>{t('options.invert')}</span>
+        </label>
+        <small>{t('options.invertHint')}</small>
+      </div>
+
+      <label class="field">
+        <span>{t('options.excluded')}</span>
+        <textarea rows="4" bind:value={hostsText} onchange={save} placeholder="figma.com"></textarea>
+      </label>
+    </section>
+
+    <section class="card">
+      <h2>{t('options.sectionShelf')}</h2>
+      <div class="field">
+        <label class="switch">
+          <input
+            type="checkbox"
+            bind:checked={settings.stashOnIconClick}
+            onchange={() => updateSettings({ stashOnIconClick: settings.stashOnIconClick })}
+          />
+          <span>{t('options.iconClick')}</span>
+        </label>
+        <small>{t('options.iconClickHint')}</small>
+      </div>
+
+      <div class="field">
+        <label class="switch">
+          <input
+            type="checkbox"
+            bind:checked={settings.closeAfterStash}
+            onchange={() => updateSettings({ closeAfterStash: settings.closeAfterStash })}
+          />
+          <span>{t('options.closeAfterStash')}</span>
+        </label>
+        <small>{t('options.closeAfterStashHint')}</small>
+      </div>
+
+      <div class="field">
+        <label class="switch">
+          <input type="checkbox" bind:checked={settings.autoArchive} onchange={saveArchive} />
+          <span>{t('options.autoArchive')}</span>
+        </label>
+        <label class="row indent">
+          {t('options.after')}
+          <select bind:value={settings.autoArchiveAfterHours} onchange={saveArchive} disabled={!settings.autoArchive}>
+            {#each archiveAfterOptions() as option (option.hours)}
+              <option value={option.hours}>{option.label}</option>
+            {/each}
+          </select>
+        </label>
+        <small>{t('options.archiveHint')}</small>
+      </div>
+
+      <div class="field">
+        <span>{t('options.shortcuts')}</span>
+        <ul class="shortcuts">
+          {#each shortcuts as command (command.name)}
+            <li>
+              <span>{command.description}</span>
+              {#if command.shortcut}<kbd>{command.shortcut}</kbd>{:else}<em>{t('options.shortcutNone')}</em>{/if}
+            </li>
+          {/each}
+        </ul>
+        <div><button onclick={openShortcuts}>{t('options.shortcutsChange')}</button></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>{t('options.sectionLook')}</h2>
+      <div class="field">
+        <label class="row between">
+          {t('options.language')}
+          <select bind:value={settings.language} onchange={() => updateSettings({ language: settings.language })}>
+            <option value="auto">{t('options.languageAuto')}</option>
+            {#each LANGUAGES as language (language.code)}
+              <option value={language.code}>{language.name}</option>
+            {/each}
+          </select>
+        </label>
+        <small>{t('options.languageHint')}</small>
+      </div>
+
+      <label class="row between">
+        {t('options.theme')}
+        <select bind:value={settings.theme} onchange={() => updateSettings({ theme: settings.theme })}>
+          <option value="auto">{t('options.themeAuto')}</option>
+          <option value="light">{t('options.themeLight')}</option>
+          <option value="dark">{t('options.themeDark')}</option>
+        </select>
+      </label>
+
+      <label class="row between">
+        {t('options.timeFormat')}
+        <select bind:value={settings.timeFormat} onchange={() => updateSettings({ timeFormat: settings.timeFormat })}>
+          <option value="auto">{t('options.timeAuto')}</option>
+          <option value="24h">{t('options.time24')}</option>
+          <option value="12h">{t('options.time12')}</option>
+        </select>
+      </label>
+    </section>
+
+    <section class="card">
+      <h2>{t('options.sectionData')}</h2>
+      <div class="field">
+        <span>
+          {settings.liftStorageLimit
+            ? t('options.storageNoLimit', formatBytes(used))
+            : t('options.storageLimited', formatBytes(used), formatBytes(STORAGE_SOFT_LIMIT))}
+        </span>
+        <label class="switch">
+          <input type="checkbox" bind:checked={settings.liftStorageLimit} onchange={toggleStorageLimit} />
+          <span>{t('options.liftLimit')}</span>
+        </label>
+        <small>{t('options.liftHint')}</small>
+      </div>
+
+      <div class="field">
+        <strong>{t('backup.title')}</strong>
+        <small>{t('backup.hint')}</small>
+        <div class="row">
+          <button onclick={() => void downloadBackup()}>{t('backup.export')}</button>
+          <button onclick={() => fileInput?.click()}>{t('backup.import')}</button>
+          <input bind:this={fileInput} type="file" accept=".json,application/json" hidden onchange={chooseFile} />
+        </div>
+
+        {#if incoming}
+          {@const found = countOf(incoming)}
+          <div class="panel">
+            <span>{t('backup.found', found.sites, found.tabs, found.groups)}</span>
+            <div class="row">
+              <button class="primary" onclick={() => runImport('merge')}>{t('backup.merge')}</button>
+              <button onclick={() => runImport('replace')}>{t('backup.replace')}</button>
+              <button onclick={() => (incoming = null)}>{t('common.cancel')}</button>
+            </div>
+            <small>{t('backup.replaceHint')}</small>
+          </div>
+        {/if}
+        {#if report}
+          <p class="report" class:failed={report.failed} role="status">{report.text}</p>
+        {/if}
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>{t('feedback.title')}</h2>
+      <small>{t('feedback.lead')}</small>
+      <div class="row">
+        {#if FEEDBACK_URL}<button class="primary" onclick={sendReport}>{t('feedback.send')}</button>{/if}
+        <button onclick={() => copyReport(t('feedback.copied'))}>{t('feedback.copy')}</button>
+        <button onclick={saveReport}>{t('feedback.save')}</button>
+      </div>
+      {#if feedbackNote}<p class="report" role="status">{feedbackNote}</p>{/if}
+      <details ontoggle={refreshReport}>
+        <summary>{t('feedback.show')}</summary>
+        <textarea readonly rows="12" value={report_text}></textarea>
+      </details>
+      <div class="row between">
+        <span>{t('feedback.errors', errorCount)}</span>
+        <button onclick={clearLog} disabled={errorCount === 0}>{t('feedback.clear')}</button>
+      </div>
+    </section>
+  {/if}
+</main>

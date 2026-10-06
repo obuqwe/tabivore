@@ -1,0 +1,203 @@
+import { DEFAULT_GESTURE_CONFIG, SwipeDetector, type GestureUpdate } from '@/lib/gesture';
+import { probeHistory } from '@/lib/history';
+import { SwipeIndicator } from '@/lib/indicator';
+import type { GestureEvent } from '@/lib/gesture-trace';
+import type {
+  BackgroundMessage,
+  CommandResult,
+  ContentMessage,
+  QueryClosableResponse,
+  SwipeCloseResponse,
+} from '@/lib/messages';
+import { SLIDE_OUT_MS, armReveal, prefersReducedMotion, slideOut } from '@/lib/motion';
+import { openNoteDialog } from '@/lib/note-dialog';
+import type { Anchor } from '@/lib/place-near';
+import { canScrollLeft } from '@/lib/scrollable';
+import { DEFAULT_SETTINGS, loadSettings, watchSettings, type Settings } from '@/lib/storage';
+
+export default defineContentScript({
+  matches: ['<all_urls>'],
+  runAt: 'document_start',
+  main(ctx) {
+    let settings: Settings = DEFAULT_SETTINGS;
+    const detector = new SwipeDetector({ ...DEFAULT_GESTURE_CONFIG });
+    const indicator = new SwipeIndicator();
+
+    // Asked lazily on the first swipe, then cached: a tab never changes whether a link opened it.
+    let closable: boolean | undefined;
+    let asking = false;
+    let endTimer: ReturnType<typeof setTimeout> | undefined;
+    let peak = 0;
+    let lastRejectLog = -Infinity;
+
+    /** Note what the swipe decided, for the trail in a bug report. Fire and forget; no addresses go in it. */
+    const trace = (event: GestureEvent, detail?: string) => {
+      void chrome.runtime.sendMessage<ContentMessage>({ type: 'gesture-trace', event, detail }).catch(() => {});
+    };
+
+    function applySettings(next: Settings) {
+      settings = next;
+      detector.setConfig({ threshold: next.threshold });
+    }
+    void loadSettings().then(applySettings);
+    ctx.onInvalidated(watchSettings(applySettings));
+
+    async function refreshClosable() {
+      if (asking) return;
+      asking = true;
+      try {
+        const reply = await chrome.runtime.sendMessage<ContentMessage, QueryClosableResponse>({
+          type: 'query-closable',
+        });
+        closable = reply?.closable ?? false;
+      } catch {
+        // Worker unavailable or extension reloaded: ask again on the next swipe.
+      } finally {
+        asking = false;
+      }
+    }
+
+    async function closeTab() {
+      const animate = !prefersReducedMotion();
+      try {
+        // The worker answers once it knows there is somewhere to return to, then waits out the animation.
+        const reply = await chrome.runtime.sendMessage<ContentMessage, SwipeCloseResponse>({
+          type: 'swipe-close',
+          delayMs: animate ? SLIDE_OUT_MS + 5 : 0,
+        });
+        if (!reply?.closed) return indicator.hide();
+        if (animate) {
+          const animation = slideOut();
+          // Still here long after the animation: the tab was not closed, so bring the page back.
+          setTimeout(() => animation.cancel(), SLIDE_OUT_MS + 1500);
+        }
+      } catch {
+        indicator.hide();
+      }
+    }
+
+    function apply(update: GestureUpdate) {
+      switch (update.phase) {
+        case 'tracking':
+          peak = Math.max(peak, update.progress);
+          indicator.update(update.progress);
+          break;
+        case 'triggered':
+          trace('triggered');
+          peak = 0;
+          indicator.complete();
+          void closeTab();
+          break;
+        case 'cancelled':
+          trace('cancelled', `${Math.round(peak * 100)}%`);
+          peak = 0;
+          indicator.hide();
+          break;
+      }
+    }
+
+    function scheduleEnd() {
+      clearTimeout(endTimer);
+      endTimer = setTimeout(() => {
+        endTimer = undefined;
+        apply(detector.end());
+      }, DEFAULT_GESTURE_CONFIG.gapMs + 20);
+    }
+
+    function onWheel(event: WheelEvent) {
+      if (event.ctrlKey || event.shiftKey) return; // pinch-zoom, mouse horizontal scroll
+      const dx = settings.invertDirection ? -event.deltaX : event.deltaX;
+      const dy = event.deltaY;
+
+      const inGesture = endTimer !== undefined;
+      if (!inGesture) {
+        // Cheap filter: a gesture can only begin by moving toward the left edge.
+        if (!(dx < 0 && -dx > Math.abs(dy))) return;
+        if (!settings.enabled || settings.excludedHosts.includes(location.hostname)) return;
+
+        const probe = probeHistory();
+        if (!probe.noBack) {
+          // Often not a problem at all (a normal back swipe), so only now and then.
+          if (event.timeStamp - lastRejectLog > 10_000) {
+            lastRejectLog = event.timeStamp;
+            trace('left-to-browser', `history=${probe.historyLength} canGoBack=${probe.canGoBack} entries=${probe.visibleEntries}`);
+          }
+          return;
+        }
+        if (closable === undefined) {
+          void refreshClosable();
+          return;
+        }
+        if (!closable) return;
+      }
+
+      // Both must be read while the event is dispatching; defaultPrevented only after the page had its say.
+      const scrollable = canScrollLeft(event);
+      const t = event.timeStamp;
+      setTimeout(() => {
+        apply(detector.feed({ dx, dy, t, canScrollLeft: scrollable, consumed: event.defaultPrevented }));
+      }, 0);
+      scheduleEnd();
+    }
+
+    ctx.addEventListener(window, 'wheel', onWheel, { passive: true });
+
+    // We are the tab a swipe-close just returned to.
+    chrome.runtime.onMessage.addListener((message: BackgroundMessage, _sender, sendResponse) => {
+      if (message.type === 'link-text') {
+        sendResponse(lastLink?.url === message.url ? lastLink.text : '');
+        return;
+      }
+      if (message.type === 'compose-note') {
+        // The live selection keeps line breaks the menu's copy loses.
+        const quote = window.getSelection()?.toString().trim() || message.quote;
+        openNoteDialog({
+          quote,
+          anchor: selectionAnchor(),
+          texts: message.texts,
+          theme: message.theme,
+          onsave: async (note) => {
+            try {
+              const reply = await chrome.runtime.sendMessage<ContentMessage, CommandResult>({
+                type: 'stash-with-note',
+                quote,
+                note,
+              });
+              return reply?.ok ? undefined : (reply?.error ?? message.texts.failed);
+            } catch {
+              return message.texts.noReply;
+            }
+          },
+        });
+        sendResponse(true);
+        return;
+      }
+      if (message.type === 'reveal' && !prefersReducedMotion()) armReveal();
+      sendResponse(true); // lets the worker wait until we are armed before it switches tabs
+    });
+
+    /** Where the current selection is on screen, or undefined when there is none to measure. */
+    function selectionAnchor(): Anchor | undefined {
+      const selection = window.getSelection();
+      if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return undefined;
+      const lines = [...selection.getRangeAt(0).getClientRects()].filter((r) => r.width > 0 && r.height > 0);
+      const first = lines[0];
+      const last = lines.at(-1);
+      if (!first || !last) return undefined; // a selection inside a field has no measurable range
+      return { top: first.top, bottom: last.bottom, left: Math.min(...lines.map((r) => r.left)) };
+    }
+
+    // The context menu API does not say what a link is called, so remember the last right-clicked one.
+    let lastLink: { url: string; text: string } | undefined;
+    ctx.addEventListener(
+      window,
+      'contextmenu',
+      (event) => {
+        const anchor = event.composedPath().find((node): node is HTMLAnchorElement => node instanceof HTMLAnchorElement);
+        const text = anchor?.innerText || anchor?.title || anchor?.getAttribute('aria-label') || '';
+        lastLink = anchor ? { url: anchor.href, text: text.trim() } : undefined;
+      },
+      { capture: true },
+    );
+  },
+});

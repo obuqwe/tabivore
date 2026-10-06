@@ -1,0 +1,184 @@
+{
+  "extDescription": "Deslizar atrás cierra la pestaña abierta desde un enlace y vuelve a la de origen, como en Arc.",
+  "cmdStashTab": "Apartar la pestaña actual",
+  "cmdStashGroup": "Apartar el grupo de la pestaña actual",
+  "common": {
+    "cancel": "Cancelar",
+    "save": "Guardar",
+    "delete": "Eliminar",
+    "open": "Abrir",
+    "add": "Añadir",
+    "untitled": "Sin título"
+  },
+  "menu": {
+    "stashTab": "Apartar pestaña",
+    "stashQuote": "Apartar con cita…",
+    "stashLink": "Apartar enlace"
+  },
+  "action": {
+    "stash": "Apartar esta pestaña",
+    "settings": "Abrir ajustes"
+  },
+  "options": {
+    "title": "Tabivore — Ajustes",
+    "language": "Idioma",
+    "languageAuto": "Automático (idioma del navegador)",
+    "languageHint": "Se aplica a las páginas y mensajes de la extensión. El nombre y las descripciones de los atajos en la lista de extensiones de Chrome siguen el idioma del navegador.",
+    "theme": "Tema",
+    "themeAuto": "Automático (como el sistema)",
+    "themeLight": "Claro (día)",
+    "themeDark": "Oscuro (noche)",
+    "timeFormat": "Formato de hora",
+    "timeAuto": "Automático (según el idioma)",
+    "time24": "24 horas (14:05)",
+    "time12": "12 horas (2:05 p. m.)",
+    "swipeClose": "Cerrar la pestaña con un deslizamiento hacia atrás",
+    "threshold": "Longitud del deslizamiento: $1 px",
+    "thresholdHint": "Un valor menor cierra la pestaña con un deslizamiento más corto.",
+    "invert": "Invertir la dirección",
+    "invertHint": "Actívalo si «Desplazamiento natural» está desactivado en macOS y el gesto funciona al mover los dedos en sentido contrario.",
+    "excluded": "Sitios donde el gesto está desactivado (uno por línea)",
+    "autoArchive": "Archivar automáticamente pestañas inactivas",
+    "after": "Tras",
+    "archiveHint": "Las pestañas que no abres durante más del tiempo elegido pasan al estante con la marca «archivo automático» y se cierran. No se tocan la pestaña activa, las fijadas, las de grupos ni las que reproducen sonido.",
+    "storageLimited": "Almacenamiento: $1 de $2 usados",
+    "storageNoLimit": "Almacenamiento: $1 usados, sin límite",
+    "liftLimit": "Quitar el límite de almacenamiento",
+    "liftHint": "De forma predeterminada la extensión guarda como máximo 10 MB, unas 30 000 pestañas apartadas. Cuando se acaba el espacio, las pestañas nuevas no se apartan, ves un aviso y no se pierde nada. Si lo activas, no hay límite y los datos de la extensión pueden ocupar en el disco todo el espacio que necesiten. Actívalo solo si apartas muchísimas pestañas. Al desactivarlo, lo guardado se conserva, pero mientras los datos superen 10 MB no se podrá añadir nada nuevo, solo eliminar.",
+    "sectionSwipe": "Deslizar atrás",
+    "sectionShelf": "Estante",
+    "sectionLook": "Apariencia",
+    "sectionData": "Datos",
+    "iconClick": "Un clic en el icono de la barra aparta la pestaña",
+    "iconClickHint": "Activado: un clic pone la pestaña actual en el estante. Desactivado: el icono abre estos ajustes.",
+    "closeAfterStash": "Cerrar la pestaña después de apartarla",
+    "closeAfterStashHint": "Libera la memoria de la pestaña. Desactivado por defecto: la pestaña sigue abierta y solo queda una entrada en el estante.",
+    "shortcuts": "Atajos de teclado",
+    "shortcutNone": "sin asignar",
+    "shortcutsChange": "Cambiar atajos…"
+  },
+  "backup": {
+    "title": "Copia de seguridad",
+    "hint": "Exportar guarda en un archivo JSON tus sitios favoritos, pestañas y grupos apartados y los ajustes. Importar los recupera o los lleva a otro navegador.",
+    "export": "Exportar a JSON",
+    "found": "En el archivo — sitios: $1, pestañas: $2, grupos: $3",
+    "merge": "Añadir a lo que tengo",
+    "replace": "Reemplazar lo que tengo",
+    "replaceHint": "Añadir conserva todo lo que tienes y tus ajustes. Reemplazar elimina tus sitios, pestañas y grupos actuales y aplica los ajustes del archivo.",
+    "doneMerge": "Listo. Se añadieron los datos del archivo",
+    "doneReplace": "Listo. Tus datos se reemplazaron por los del archivo",
+    "failed": "No se cambió nada. $1",
+    "errFormat": "Este no es un archivo de copia de Tabivore",
+    "errVersion": "El archivo es de una versión más reciente de la extensión. Actualiza la extensión e inténtalo de nuevo",
+    "errEmpty": "El archivo no tiene nada que importar",
+    "import": "Importar desde JSON…"
+  },
+  "feedback": {
+    "title": "Comentarios y diagnóstico",
+    "lead": "¿Algo no funciona? Envía un informe. Contiene la versión, tus ajustes y los errores recientes, sin direcciones web, títulos de páginas ni notas. No se envía nada automáticamente: tú decides adónde va.",
+    "copy": "Copiar informe",
+    "copied": "Copiado al portapapeles",
+    "save": "Guardar como archivo",
+    "show": "Ver qué contiene el informe",
+    "errors": "Errores registrados en este equipo: $1",
+    "clear": "Borrar registro",
+    "send": "Informar de un problema…",
+    "sendHint": "El informe está copiado. Pégalo en el formulario que se ha abierto."
+  },
+  "err": {
+    "cantStashTab": "Esta pestaña no se puede apartar",
+    "cantStashLink": "Este enlace no se puede apartar",
+    "notInGroup": "Esta pestaña no está en un grupo",
+    "groupClosed": "El grupo ya está cerrado",
+    "noStashableInGroup": "El grupo no tiene pestañas que se puedan apartar",
+    "groupDeleted": "Este grupo ya se eliminó",
+    "groupEmpty": "Este grupo no tiene pestañas",
+    "noReply": "La extensión no respondió. Inténtalo de nuevo",
+    "stashFailed": "No se pudo apartar",
+    "generic": "Algo salió mal. Inténtalo de nuevo",
+    "quota": "No hay espacio suficiente. Elimina algo del estante o quita el límite en los ajustes",
+    "enterAddress": "Escribe la dirección de un sitio, por ejemplo github.com"
+  },
+  "note": {
+    "title": "Apartar con una nota",
+    "placeholder": "Nota: por qué guardarlo",
+    "label": "Nota",
+    "hint": "$1 para apartar",
+    "stash": "Apartar",
+    "saved": "Apartado"
+  },
+  "newtab": {
+    "title": "Nueva pestaña",
+    "search": "Buscar o escribir dirección",
+    "settings": "Ajustes"
+  },
+  "sites": {
+    "title": "Sitios favoritos",
+    "edit": "Editar $1",
+    "empty": "Añade los sitios que abres con más frecuencia. Siempre estarán a mano y no usarán memoria."
+  },
+  "suggest": {
+    "label": "Visitados con frecuencia",
+    "add": "Añadir a sitios favoritos: $1",
+    "dismiss": "No sugerir $1"
+  },
+  "site": {
+    "new": "Nuevo sitio",
+    "edit": "Editar sitio",
+    "address": "Dirección",
+    "name": "Nombre",
+    "enableHistory": "Sugerir direcciones del historial",
+    "historyHint": "Chrome te pedirá permiso para acceder al historial. Solo se usa para las sugerencias."
+  },
+  "shelf": {
+    "title": "Estante",
+    "empty": "Aparta una pestaña o un grupo desde el menú de la extensión y se guardará aquí con su fecha.",
+    "emptyWithShortcut": "Aparta una pestaña ($1) o un grupo desde el menú de la extensión y se guardará aquí con su fecha.",
+    "openNow": "Abierto ahora:",
+    "stashGroup": "Apartar"
+  },
+  "group": {
+    "name": "Nombre del grupo",
+    "rename": "Cambiar nombre del grupo",
+    "delete": "Eliminar grupo"
+  },
+  "stashed": {
+    "title": "Pestañas apartadas",
+    "auto": "archivo automático",
+    "editNote": "Editar nota",
+    "addNote": "Añadir una nota",
+    "remove": "Quitar del estante",
+    "collapse": "Contraer",
+    "expand": "Mostrar completo",
+    "quote": "cita",
+    "note": "nota",
+    "counter": "$1 / $2 · $3 para guardar"
+  },
+  "bookmarks": {
+    "title": "Marcadores",
+    "search": "Buscar en marcadores",
+    "none": "No se encontró nada.",
+    "bar": "Barra de marcadores",
+    "other": "Otros marcadores",
+    "mobile": "Marcadores del móvil"
+  },
+  "bytes": {
+    "b": "$1 B",
+    "kb": "$1 KB",
+    "mb": "$1 MB"
+  },
+  "plural": {
+    "tabs": {
+      "one": "$1 pestaña",
+      "other": "$1 pestañas"
+    },
+    "hours": {
+      "one": "$1 hora",
+      "other": "$1 horas"
+    },
+    "days": {
+      "one": "$1 día",
+      "other": "$1 días"
+    }
+  }
+}

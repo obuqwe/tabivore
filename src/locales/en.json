@@ -1,0 +1,184 @@
+{
+  "extDescription": "Swipe back closes a tab opened from a link and returns to the one you came from, like in Arc.",
+  "cmdStashTab": "Stash the current tab",
+  "cmdStashGroup": "Stash the group of the current tab",
+  "common": {
+    "cancel": "Cancel",
+    "save": "Save",
+    "delete": "Delete",
+    "open": "Open",
+    "add": "Add",
+    "untitled": "Untitled"
+  },
+  "menu": {
+    "stashTab": "Stash tab",
+    "stashQuote": "Stash with quote…",
+    "stashLink": "Stash link"
+  },
+  "action": {
+    "stash": "Stash this tab",
+    "settings": "Open settings"
+  },
+  "options": {
+    "title": "Tabivore — Settings",
+    "language": "Language",
+    "languageAuto": "Automatic (browser language)",
+    "languageHint": "Applies to this extension’s pages and messages. The name and shortcut descriptions in Chrome’s extension list follow the browser’s language.",
+    "theme": "Theme",
+    "themeAuto": "Automatic (system)",
+    "themeLight": "Light (day)",
+    "themeDark": "Dark (night)",
+    "timeFormat": "Time format",
+    "timeAuto": "Automatic (by language)",
+    "time24": "24-hour (14:05)",
+    "time12": "12-hour (2:05 PM)",
+    "swipeClose": "Close a tab with a back swipe",
+    "threshold": "Swipe length: $1 px",
+    "thresholdHint": "Lower values close the tab with a shorter swipe.",
+    "invert": "Invert direction",
+    "invertHint": "Turn on if “Natural scrolling” is off in macOS and the gesture works when your fingers move the other way.",
+    "excluded": "Sites where the gesture is off (one per line)",
+    "autoArchive": "Auto-archive inactive tabs",
+    "after": "After",
+    "archiveHint": "Tabs you haven’t opened for longer than the chosen time move to the shelf, marked “auto-archive”, and close. The active, pinned, grouped and audible tabs are left alone.",
+    "storageLimited": "Storage: $1 used of $2",
+    "storageNoLimit": "Storage: $1 used, no limit",
+    "liftLimit": "Lift the storage limit",
+    "liftHint": "By default the extension stores at most 10 MB, which is about 30,000 stashed tabs. When the space runs out, new tabs are not stashed, you see a message, and nothing is lost. If you turn this on, there is no limit and the extension’s data can take as much disk space as it needs. Turn it on only if you stash a very large number of tabs. After turning it off, what is saved stays, but while the data is over 10 MB nothing new can be added, only deleted.",
+    "sectionSwipe": "Swipe back",
+    "sectionShelf": "Shelf",
+    "sectionLook": "Appearance",
+    "sectionData": "Data",
+    "iconClick": "Click on the toolbar icon stashes the tab",
+    "iconClickHint": "On: one click puts the current tab on the shelf. Off: the icon opens these settings.",
+    "closeAfterStash": "Close the tab after stashing",
+    "closeAfterStashHint": "Frees the tab’s memory. Off by default: the tab stays open and only gets a mark on the shelf.",
+    "shortcuts": "Keyboard shortcuts",
+    "shortcutNone": "not set",
+    "shortcutsChange": "Change shortcuts…"
+  },
+  "backup": {
+    "title": "Backup",
+    "hint": "Export saves your favorite sites, stashed tabs and groups, and settings to a JSON file. Import brings them back, or moves them to another browser.",
+    "export": "Export to JSON",
+    "found": "In the file — sites: $1, tabs: $2, groups: $3",
+    "merge": "Add to what I have",
+    "replace": "Replace what I have",
+    "replaceHint": "Adding keeps everything you have and your settings. Replacing removes your current sites, tabs and groups and applies the settings from the file.",
+    "doneMerge": "Done. The data from the file was added",
+    "doneReplace": "Done. Your data was replaced with the file’s",
+    "failed": "Nothing was changed. $1",
+    "errFormat": "This isn’t an Tabivore backup file",
+    "errVersion": "The file is from a newer version of the extension. Update the extension and try again",
+    "errEmpty": "The file has nothing to import",
+    "import": "Import from JSON…"
+  },
+  "feedback": {
+    "title": "Feedback and diagnostics",
+    "lead": "Something doesn’t work? Send a report. It holds the version, your settings and the recent errors, and no web addresses, page titles or notes. Nothing is sent automatically: you decide where it goes.",
+    "copy": "Copy report",
+    "copied": "Copied to the clipboard",
+    "save": "Save as a file",
+    "show": "Show what the report contains",
+    "errors": "Errors recorded on this computer: $1",
+    "clear": "Clear log",
+    "send": "Report a problem…",
+    "sendHint": "The report is copied. Paste it into the form that has opened."
+  },
+  "err": {
+    "cantStashTab": "This tab can’t be stashed",
+    "cantStashLink": "This link can’t be stashed",
+    "notInGroup": "This tab isn’t in a group",
+    "groupClosed": "The group is already closed",
+    "noStashableInGroup": "The group has no tabs that can be stashed",
+    "groupDeleted": "This group has already been deleted",
+    "groupEmpty": "This group has no tabs",
+    "noReply": "The extension didn’t respond. Try again",
+    "stashFailed": "Couldn’t stash",
+    "generic": "Something went wrong. Try again",
+    "quota": "Not enough storage space. Delete something from the shelf or lift the limit in the settings",
+    "enterAddress": "Enter a site address, for example github.com"
+  },
+  "note": {
+    "title": "Stash with a note",
+    "placeholder": "Note: why save this",
+    "label": "Note",
+    "hint": "$1 to stash",
+    "stash": "Stash",
+    "saved": "Stashed"
+  },
+  "newtab": {
+    "title": "New tab",
+    "search": "Search or enter address",
+    "settings": "Settings"
+  },
+  "sites": {
+    "title": "Favorite sites",
+    "edit": "Edit $1",
+    "empty": "Add the sites you open most often. They’ll always be at hand and won’t use any memory."
+  },
+  "suggest": {
+    "label": "Frequently visited",
+    "add": "Add to favorite sites: $1",
+    "dismiss": "Don’t suggest $1"
+  },
+  "site": {
+    "new": "New site",
+    "edit": "Edit site",
+    "address": "Address",
+    "name": "Name",
+    "enableHistory": "Suggest addresses from history",
+    "historyHint": "Chrome will ask for permission to access your history. It’s only used for suggestions."
+  },
+  "shelf": {
+    "title": "Shelf",
+    "empty": "Stash a tab or a group from the extension menu and it will be kept here with its date.",
+    "emptyWithShortcut": "Stash a tab ($1) or a group from the extension menu and it will be kept here with its date.",
+    "openNow": "Open now:",
+    "stashGroup": "Stash"
+  },
+  "group": {
+    "name": "Group name",
+    "rename": "Rename group",
+    "delete": "Delete group"
+  },
+  "stashed": {
+    "title": "Stashed tabs",
+    "auto": "auto-archive",
+    "editNote": "Edit note",
+    "addNote": "Add a note",
+    "remove": "Remove from the shelf",
+    "collapse": "Collapse",
+    "expand": "Show in full",
+    "quote": "quote",
+    "note": "note",
+    "counter": "$1 / $2 · $3 to save"
+  },
+  "bookmarks": {
+    "title": "Bookmarks",
+    "search": "Search bookmarks",
+    "none": "Nothing found.",
+    "bar": "Bookmarks bar",
+    "other": "Other bookmarks",
+    "mobile": "Mobile bookmarks"
+  },
+  "bytes": {
+    "b": "$1 B",
+    "kb": "$1 KB",
+    "mb": "$1 MB"
+  },
+  "plural": {
+    "tabs": {
+      "one": "$1 tab",
+      "other": "$1 tabs"
+    },
+    "hours": {
+      "one": "$1 hour",
+      "other": "$1 hours"
+    },
+    "days": {
+      "one": "$1 day",
+      "other": "$1 days"
+    }
+  }
+}
