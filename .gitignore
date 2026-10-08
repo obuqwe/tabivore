@@ -15,8 +15,7 @@ stats-*.json
 web-ext.config.ts
 
 # Editor directories and files
-.vscode/*
-!.vscode/extensions.json
+.vscode
 .idea
 .DS_Store
 *.suo
@@ -28,3 +27,16 @@ dist
 
 # Claude Code local files
 .claude/
+
+# Local tooling output and secrets
+extension-review-report.md
+coverage
+*.tsbuildinfo
+.env
+.env.*
+
+# Design materials, not part of the build
+docs
+
+# Instructions for agents and editor setup, not needed to run the extension
+AGENTS.md
