@@ -1,3 +1,4 @@
+import { ClosableCache } from '@/lib/closable';
 import { DEFAULT_GESTURE_CONFIG, SwipeDetector, type GestureUpdate } from '@/lib/gesture';
 import { probeHistory } from '@/lib/history';
 import { SwipeIndicator } from '@/lib/indicator';
@@ -23,9 +24,12 @@ export default defineContentScript({
     const detector = new SwipeDetector({ ...DEFAULT_GESTURE_CONFIG });
     const indicator = new SwipeIndicator();
 
-    // Asked lazily on the first swipe, then cached: a tab never changes whether a link opened it.
-    let closable: boolean | undefined;
-    let asking = false;
+    // Asked as soon as the script loads, then cached: a tab never changes whether a link opened it.
+    // Asking only on the first swipe would drop that swipe whenever it ends before the worker replies.
+    const closable = new ClosableCache(async () => {
+      const reply = await chrome.runtime.sendMessage<ContentMessage, QueryClosableResponse>({ type: 'query-closable' });
+      return reply?.closable;
+    });
     let endTimer: ReturnType<typeof setTimeout> | undefined;
     let peak = 0;
     let lastRejectLog = -Infinity;
@@ -42,20 +46,7 @@ export default defineContentScript({
     void loadSettings().then(applySettings);
     ctx.onInvalidated(watchSettings(applySettings));
 
-    async function refreshClosable() {
-      if (asking) return;
-      asking = true;
-      try {
-        const reply = await chrome.runtime.sendMessage<ContentMessage, QueryClosableResponse>({
-          type: 'query-closable',
-        });
-        closable = reply?.closable ?? false;
-      } catch {
-        // Worker unavailable or extension reloaded: ask again on the next swipe.
-      } finally {
-        asking = false;
-      }
-    }
+    void closable.refresh();
 
     async function closeTab() {
       const animate = !prefersReducedMotion();
@@ -124,11 +115,11 @@ export default defineContentScript({
           }
           return;
         }
-        if (closable === undefined) {
-          void refreshClosable();
+        if (closable.closable === undefined) {
+          void closable.refresh(); // the early ask failed: retry, this swipe is lost
           return;
         }
-        if (!closable) return;
+        if (!closable.closable) return;
       }
 
       // Both must be read while the event is dispatching; defaultPrevented only after the page had its say.
