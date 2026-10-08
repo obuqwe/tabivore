@@ -1,5 +1,14 @@
 export const SLIDE_OUT_MS = 200;
 export const REVEAL_MS = 160;
+/** How long the on-page confirmation of a stash plays. */
+export const STASHED_MS = 650;
+/** Closing a stashed tab waits this long so the confirmation is seen, but not its whole fade-out. */
+const STASHED_CLOSE_WAIT_MS = 450;
+
+/** How long to hold off closing a tab after stashing it; nothing to wait for when the page showed no confirmation. */
+export function closeDelayAfterStash(confirmed: boolean): number {
+  return confirmed ? STASHED_CLOSE_WAIT_MS : 0;
+}
 
 const REVEAL_FROM = { transform: 'translateX(-20px)', opacity: 0.6 };
 const REVEAL_GIVE_UP_MS = 2000;

@@ -1,6 +1,7 @@
 import { syncActionTitle } from './action';
 import { logError } from './error-log';
-import type { CommandResult } from './messages';
+import type { BackgroundMessage, CommandResult } from './messages';
+import { closeDelayAfterStash } from './motion';
 import {
   addStashedTab,
   clip,
@@ -100,9 +101,22 @@ export function stashTab(tabId?: number, extras: StashExtras = {}): Promise<Comm
         ...(quote ? { quote } : {}),
       }),
     );
-    if ((await loadSettings()).closeAfterStash) await closeTabs(tab.windowId, [tab.id]);
+    const confirmed = await confirmOnPage(tab.id);
+    if ((await loadSettings()).closeAfterStash) {
+      await new Promise((resolve) => setTimeout(resolve, closeDelayAfterStash(confirmed)));
+      await closeTabs(tab.windowId, [tab.id]);
+    }
     return { ok: true };
   });
+}
+
+/** Show on the page that the stash worked; false when it has no script to show it (browser pages, store). */
+async function confirmOnPage(tabId: number): Promise<boolean> {
+  const message: BackgroundMessage = { type: 'stashed' };
+  return chrome.tabs.sendMessage(tabId, message, { frameId: 0 }).then(
+    () => true,
+    () => false,
+  );
 }
 
 /** Save a link to the shelf without opening it. */

@@ -1,0 +1,47 @@
+import { STASHED_MS, prefersReducedMotion } from './motion';
+
+const GREEN = '#34a853';
+
+const CSS = `
+  :host { all: initial; position: fixed; inset: 0; z-index: 2147483647; pointer-events: none; }
+  .glow { position: absolute; inset: 0; opacity: 0;
+    box-shadow: inset 0 0 0 3px ${GREEN}, inset 0 0 70px rgba(52, 168, 83, 0.5); }
+  .badge { position: absolute; left: 50%; top: 50%; width: 72px; height: 72px; margin: -36px 0 0 -36px;
+    border-radius: 50%; background: ${GREEN}; display: grid; place-items: center; opacity: 0;
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.3); }
+  svg { width: 40px; height: 40px; fill: none; stroke: #fff; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+`;
+
+/**
+ * Confirm on the page itself that the tab was put on the shelf: the toolbar icon may be unpinned, and a hotkey
+ * has no window of its own. A green glow around the edges and a check mark; only a fade when motion is reduced.
+ */
+export function playStashed(): void {
+  const host = document.createElement('div');
+  const root = host.attachShadow({ mode: 'closed' });
+  root.innerHTML =
+    `<style>${CSS}</style><div class="glow"></div>` +
+    '<div class="badge"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>';
+  document.documentElement.append(host);
+
+  const glow = root.querySelector('.glow')!;
+  const badge = root.querySelector('.badge')!;
+  const options: KeyframeAnimationOptions = { duration: STASHED_MS, easing: 'ease-out', fill: 'forwards' };
+  const still = prefersReducedMotion();
+
+  glow.animate([{ opacity: 0 }, { opacity: 1, offset: 0.25 }, { opacity: 0 }], options);
+  const done = badge.animate(
+    still
+      ? [{ opacity: 0 }, { opacity: 1, offset: 0.2 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }]
+      : [
+          { opacity: 0, transform: 'scale(0.6)' },
+          { opacity: 1, transform: 'scale(1.08)', offset: 0.25 },
+          { opacity: 1, transform: 'scale(1)', offset: 0.7 },
+          { opacity: 0, transform: 'scale(1)' },
+        ],
+    options,
+  );
+  const remove = () => host.remove();
+  done.addEventListener('finish', remove);
+  done.addEventListener('cancel', remove);
+}

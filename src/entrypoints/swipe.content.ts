@@ -14,6 +14,7 @@ import { SLIDE_OUT_MS, armReveal, prefersReducedMotion, slideOut } from '@/lib/m
 import { openNoteDialog } from '@/lib/note-dialog';
 import type { Anchor } from '@/lib/place-near';
 import { canScrollLeft } from '@/lib/scrollable';
+import { playStashed } from '@/lib/stash-feedback';
 import { DEFAULT_SETTINGS, loadSettings, watchSettings, type Settings } from '@/lib/storage';
 
 export default defineContentScript({
@@ -163,6 +164,7 @@ export default defineContentScript({
         sendResponse(true);
         return;
       }
+      if (message.type === 'stashed') playStashed();
       if (message.type === 'reveal' && !prefersReducedMotion()) armReveal();
       sendResponse(true); // lets the worker wait until we are armed before it switches tabs
     });

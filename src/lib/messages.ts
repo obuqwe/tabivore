@@ -36,6 +36,8 @@ export interface SwipeCloseResponse {
 /** Messages sent from the background service worker to a content script. */
 export type BackgroundMessage =
   | { type: 'reveal' }
+  /** This tab was just put on the shelf: show it on the page. */
+  | { type: 'stashed' }
   /** Ask for the text of the link that was right-clicked last; `url` guards against a stale answer. */
   | { type: 'link-text'; url: string }
   /** Open the "stash with a note" dialog; `quote` is the selection as the menu saw it. */
