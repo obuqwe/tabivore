@@ -2,6 +2,8 @@
   "extDescription": "Balayez en arrière pour fermer un onglet ouvert depuis un lien et revenir à l’onglet d’origine, comme dans Arc.",
   "cmdStashTab": "Mettre de côté l’onglet actuel",
   "cmdStashGroup": "Mettre de côté le groupe de l’onglet actuel",
+  "cmdStashTabKeep": "Mettre de côté l’onglet actuel et le garder ouvert",
+  "cmdStashTabClose": "Mettre de côté l’onglet actuel et le fermer",
   "common": {
     "cancel": "Annuler",
     "save": "Enregistrer",
@@ -19,16 +21,12 @@
     "atStart": "$1 : déjà en premier",
     "atEnd": "$1 : déjà en dernier"
   },
-  "confirm": {
-    "deleteTab": "Retirer cet onglet de l’étagère ?",
-    "deleteGroup": "Retirer le groupe « $1 » ?",
-    "deleteNote": "Retirer cette citation ou note ?",
-    "dontAsk": "Ne plus demander"
-  },
   "menu": {
     "stashTab": "Mettre l’onglet de côté",
     "stashQuote": "Mettre de côté avec une citation…",
-    "stashLink": "Mettre le lien de côté"
+    "stashLink": "Mettre le lien de côté",
+    "stashTabKeep": "Mettre de côté sans fermer l’onglet",
+    "stashTabClose": "Mettre de côté et fermer l’onglet"
   },
   "action": {
     "stash": "Mettre cet onglet de côté",
@@ -75,9 +73,7 @@
     "closeAfterStashHint": "Libère la mémoire de l’onglet. Désactivé par défaut : l’onglet reste ouvert et une entrée apparaît sur l’étagère.",
     "shortcuts": "Raccourcis clavier",
     "shortcutNone": "non défini",
-    "shortcutsChange": "Modifier les raccourcis…",
-    "confirmDelete": "Demander avant de retirer de l’étagère",
-    "confirmDeleteHint": "Réactivez-la ici si vous avez coché « Ne plus demander »."
+    "shortcutsChange": "Modifier les raccourcis…"
   },
   "backup": {
     "title": "Sauvegarde",
@@ -168,7 +164,8 @@
   "group": {
     "name": "Nom du groupe",
     "rename": "Renommer le groupe",
-    "delete": "Supprimer le groupe"
+    "delete": "Supprimer le groupe",
+    "openFound": "Ouvrir les résultats ($1)"
   },
   "stashed": {
     "title": "Onglets mis de côté",
@@ -210,5 +207,34 @@
       "one": "$1 jour",
       "other": "$1 jours"
     }
+  },
+  "undo": {
+    "removed": "Supprimé",
+    "removedMany": "Supprimés : $1",
+    "undo": "Annuler",
+    "restored": "Rétabli",
+    "moved": "Déplacé dans le groupe"
+  },
+  "bulk": {
+    "tools": "Actions sur les onglets mis de côté",
+    "select": "Sélectionner",
+    "done": "Terminé",
+    "all": "Tout sélectionner",
+    "none": "Tout désélectionner",
+    "open": "Ouvrir la sélection",
+    "delete": "Supprimer la sélection",
+    "openAll": "Tout ouvrir ($1)",
+    "clearAuto": "Vider l’archivage auto ($1)",
+    "pick": "Sélectionner : $1",
+    "selected": "Sélectionnés : $1",
+    "opened": "Ouverts : $1"
+  },
+  "pin": {
+    "pin": "Épingler en haut",
+    "unpin": "Désépingler"
+  },
+  "dnd": {
+    "added": "Ajouté au groupe « $1 »",
+    "duplicate": "Le groupe « $1 » contient déjà cette page"
   }
 }

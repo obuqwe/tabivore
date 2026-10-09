@@ -81,8 +81,16 @@ export interface StashExtras {
   quote?: string;
 }
 
-/** Save a tab to the shelf; with "close after stashing" on, close it so it stops using memory. */
-export function stashTab(tabId?: number, extras: StashExtras = {}): Promise<CommandResult> {
+/** Close after stashing: the one-off `closeTab` if given, otherwise the "close after stashing" setting. */
+async function shouldClose(closeTab: boolean | undefined): Promise<boolean> {
+  return closeTab ?? (await loadSettings()).closeAfterStash;
+}
+
+/**
+ * Save a tab to the shelf; with "close after stashing" on, close it so it stops using memory.
+ * `closeTab` overrides that setting for this one stash (true: close, false: keep open).
+ */
+export function stashTab(tabId?: number, extras: StashExtras = {}, closeTab?: boolean): Promise<CommandResult> {
   return serialReported(async () => {
     const tab = tabId === undefined ? await activeTab() : await chrome.tabs.get(tabId).catch(() => undefined);
     if (tab?.id === undefined || !isStashableUrl(tab.url)) return fail(t('err.cantStashTab'));
@@ -98,7 +106,7 @@ export function stashTab(tabId?: number, extras: StashExtras = {}): Promise<Comm
       }),
     );
     const confirmed = await confirmOnPage(tab.id);
-    if ((await loadSettings()).closeAfterStash) {
+    if (await shouldClose(closeTab)) {
       await new Promise((resolve) => setTimeout(resolve, closeDelayAfterStash(confirmed)));
       await closeTabs(tab.windowId, [tab.id]);
     }
@@ -126,8 +134,8 @@ export function stashLink(url: string, title?: string): Promise<CommandResult> {
   });
 }
 
-/** Save a tab group (title, color, tabs) to the shelf; optionally close its tabs. */
-export function stashGroup(groupId?: number): Promise<CommandResult> {
+/** Save a tab group (title, color, tabs) to the shelf; optionally close its tabs (`closeTab` overrides the setting once). */
+export function stashGroup(groupId?: number, closeTab?: boolean): Promise<CommandResult> {
   return serialReported(async () => {
     const id = groupId ?? (await activeTab())?.groupId;
     if (id === undefined || id === chrome.tabGroups.TAB_GROUP_ID_NONE) return fail(t('err.notInGroup'));
@@ -149,7 +157,7 @@ export function stashGroup(groupId?: number): Promise<CommandResult> {
     };
     await updateItem(stashedGroupsItem, (list) => saveGroup(list, saved));
 
-    if ((await loadSettings()).closeAfterStash) {
+    if (await shouldClose(closeTab)) {
       if (existingId) await updateItem(liveGroupsItem, ({ [existingId]: _gone, ...rest }) => rest);
       await closeTabs(group.windowId, tabs.map((tab) => tab.id!));
     } else {

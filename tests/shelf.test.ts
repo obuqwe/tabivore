@@ -295,6 +295,9 @@ describe('shelf helpers', () => {
     yes('https://youtube.com/watch?v=abc', 'https://www.youtube.com/watch?v=abc&si=share123');
     yes('https://example.com/a?x=1&y=2', 'https://example.com/a?y=2&x=1&gclid=1');
     no('https://example.com/a?x=1', 'https://example.com/a?x=2&utm_source=news');
+    no('https://app.com/#/inbox', 'https://app.com/#/settings');
+    no('https://app.com/#!/a', 'https://app.com/#!/b');
+    yes('https://app.com/#/inbox', 'https://app.com/#/inbox');
     no('https://example.com/a', 'https://example.com/a?page=2&utm_source=news');
     no('https://youtube.com/watch?v=abc', 'https://youtube.com/watch?v=def&si=1');
     no('https://youtube.com/', 'https://www.youtube.com/watch?v=abc');

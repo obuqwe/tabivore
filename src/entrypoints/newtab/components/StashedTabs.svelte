@@ -3,9 +3,10 @@
   import { announce } from '@/lib/announce.svelte';
   import { openOrSwitch } from '@/lib/open-page';
   import { logError } from '@/lib/error-log';
-  import { onKeydown, stepItem } from '@/lib/reorder';
+  import { onKeydown } from '@/lib/reorder';
   import {
     addNote,
+    autoArchivedIds,
     clip,
     describeSaveError,
     domainOf,
@@ -13,19 +14,23 @@
     formatFullDate,
     formatSavedAt,
     groupsWithPage,
-    moveBefore,
+    moveBeforeInPart,
     NOTE_MAX,
-    removeAnnotation,
-    removeById,
+    pinnedFirst,
     setAnnotationNote,
+    setPinned,
+    stepInPart,
     tabMatches,
+    tabsCount,
     urlTaken,
     type StashedGroupTab,
     type StashedTab,
   } from '@/lib/shelf';
   import { submitKeyLabel } from '@/lib/platform';
   import { stashedGroupsItem, stashedTabsItem, updateItem } from '@/lib/shelf-storage';
-  import { askDelete } from '@/lib/confirm.svelte';
+  import { deleteAnnotation, deleteTabs } from '@/lib/shelf-actions';
+  import { openUrls } from '@/lib/open-tabs';
+  import { TAB_DRAG_TYPE } from '@/lib/drag';
   import { stored } from '@/lib/stored.svelte';
   import { cleanDensity } from '@/lib/density';
   import { useSetting } from '@/lib/settings.svelte';
@@ -42,7 +47,34 @@
 
   let { query = '' }: { query?: string } = $props();
 
-  const shown = $derived(tabs.value.filter((tab) => tabMatches(tab, query)));
+  // Pinned tabs first; inside both parts the order is the one the user gave.
+  const shown = $derived(pinnedFirst(tabs.value.filter((tab) => tabMatches(tab, query))));
+
+  /** Selection mode: tick tabs, then open or delete them together. Acts only on the tabs shown (see below). */
+  let selecting = $state(false);
+  let picked = $state<string[]>([]);
+  /** Selected tabs that are still on the list and in the search result. */
+  const chosen = $derived(shown.filter((tab) => picked.includes(tab.id)).map((tab) => tab.id));
+  const autoIds = $derived(autoArchivedIds(shown));
+  const allChosen = $derived(shown.length > 0 && chosen.length === shown.length);
+
+  const togglePick = (id: string) => (picked = picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id]);
+  const pickAll = () => (picked = allChosen ? [] : shown.map((tab) => tab.id));
+  function endSelecting() {
+    selecting = false;
+    picked = [];
+  }
+  const urlsOf = (ids: string[]) => shown.filter((tab) => ids.includes(tab.id)).map((tab) => tab.url);
+
+  async function openMany(urls: string[]) {
+    const n = await openUrls(urls);
+    announce(t('bulk.opened', tabsCount(n)));
+  }
+
+  function removeMany(ids: string[]) {
+    endSelecting();
+    void deleteTabs(ids);
+  }
 
   /** Titles of the groups that hold this page, joined for the "Also in" line. */
   const groupNames = (url: string): string =>
@@ -61,13 +93,13 @@
   let dragFrom = $state<string | null>(null);
   let dropAt = $state<string | null>(null);
   /** Positions in a filtered list are misleading, so reordering is off while searching. */
-  const reorderable = $derived(query.trim() === '');
+  const reorderable = $derived(query.trim() === '' && !selecting);
 
   function drop(event: DragEvent, id: string) {
     event.preventDefault();
     const from = dragFrom; // the update runs later, after the drag state below is reset
     dragFrom = dropAt = null;
-    if (from !== null && from !== id) void updateItem(stashedTabsItem, (list) => moveBefore(list, from, id));
+    if (from !== null && from !== id) void updateItem(stashedTabsItem, (list) => moveBeforeInPart(list, from, id));
   }
 
   /** The control to focus once the list is drawn again: moving a focused item drops the focus. */
@@ -81,16 +113,16 @@
 
   /** Moves a tab one place up (-1) or down (+1), from the keyboard or the buttons, and says where it is. */
   function step(id: string, delta: -1 | 1, from: HTMLElement) {
-    const list = tabs.value;
+    const list = pinnedFirst(tabs.value);
     const index = list.findIndex((tab) => tab.id === id);
     if (index === -1) return;
     const title = list[index]!.title || list[index]!.url;
-    if (stepItem(list, id, delta) === list) {
+    if (stepInPart(tabs.value, id, delta) === tabs.value) {
       announce(delta < 0 ? t('reorder.atStart', title) : t('reorder.atEnd', title));
       return;
     }
     refocus = from;
-    void updateItem(stashedTabsItem, (current) => stepItem(current, id, delta));
+    void updateItem(stashedTabsItem, (current) => stepInPart(current, id, delta));
     announce(t('reorder.moved', title, index + delta + 1, list.length));
   }
 
@@ -121,8 +153,9 @@
 
   const toggle = (id: string) => (opened = opened.includes(id) ? opened.filter((x) => x !== id) : [...opened, id]);
 
-  const remove = (id: string) =>
-    void askDelete(t('confirm.deleteTab'), () => void updateItem(stashedTabsItem, (list) => removeById(list, id)));
+  const remove = (id: string) => void deleteTabs([id]);
+
+  const pin = (tab: StashedTab) => void updateItem(stashedTabsItem, (list) => setPinned(list, tab.id, !tab.pinned));
 
   const change = (id: string, fn: (tab: StashedTab) => StashedTab) =>
     updateItem(stashedTabsItem, (list) => list.map((tab) => (tab.id === id ? fn(tab) : tab)));
@@ -146,11 +179,10 @@
     }
   }
 
-  const dropAnnotation = (id: string, at: number) =>
-    void askDelete(t('confirm.deleteNote'), () => {
-      editing = null;
-      void change(id, (tab) => removeAnnotation(tab, at));
-    });
+  const dropAnnotation = (id: string, at: number) => {
+    editing = null;
+    void deleteAnnotation(id, at);
+  };
 
   const isEditing = (id: string, at: number | 'new') => editing?.id === id && editing.at === at;
 
@@ -183,7 +215,24 @@
 {/snippet}
 
 {#if shown.length > 0}
-  <div class="muted label">{t('stashed.title')}</div>
+  <div class="bar">
+    <div class="muted label">{t('stashed.title')}</div>
+    <div class="tools" role="group" aria-label={t('bulk.tools')}>
+      {#if selecting}
+        <span class="muted" role="status">{t('bulk.selected', chosen.length)}</span>
+        <button onclick={pickAll}>{allChosen ? t('bulk.none') : t('bulk.all')}</button>
+        <button disabled={chosen.length === 0} onclick={() => void openMany(urlsOf(chosen))}>{t('bulk.open')}</button>
+        <button class="danger" disabled={chosen.length === 0} onclick={() => removeMany(chosen)}>{t('bulk.delete')}</button>
+        <button onclick={endSelecting}>{t('bulk.done')}</button>
+      {:else}
+        <button onclick={() => void openMany(shown.map((tab) => tab.url))}>{t('bulk.openAll', shown.length)}</button>
+        {#if autoIds.length > 0}
+          <button onclick={() => removeMany(autoIds)}>{t('bulk.clearAuto', autoIds.length)}</button>
+        {/if}
+        <button onclick={() => (selecting = true)}>{t('bulk.select')}</button>
+      {/if}
+    </div>
+  </div>
   <div role="list">
     {#each shown as tab (tab.id)}
       <div
@@ -215,8 +264,18 @@
             dragFrom = tab.id;
             e.dataTransfer!.effectAllowed = 'move';
             e.dataTransfer!.setData('text/plain', tab.id);
+            e.dataTransfer!.setData(TAB_DRAG_TYPE, tab.id);
           }}
         >
+          {#if selecting}
+            <input
+              class="pick"
+              type="checkbox"
+              checked={picked.includes(tab.id)}
+              onchange={() => togglePick(tab.id)}
+              aria-label={t('bulk.pick', tab.title || tab.url)}
+            />
+          {/if}
           <a class="grow link" href={tab.url} draggable="false" onclick={(e) => openOrSwitch(e, tab.url)}>
             <Favicon url={tab.url} title={tab.title} size={compact ? 18 : 24} />
             <span class="grow">
@@ -243,6 +302,16 @@
               <Icon name="chevron-down" size={13} />
             </button>
           {/if}
+          <button
+            class="icon remove"
+            class:on={tab.pinned}
+            aria-label={t('pin.pin')}
+            aria-pressed={!!tab.pinned}
+            title={tab.pinned ? t('pin.unpin') : t('pin.pin')}
+            onclick={() => pin(tab)}
+          >
+            <Icon name="pin" size={13} />
+          </button>
           <button class="icon remove" aria-label={t('link.edit')} title={t('link.edit')} onclick={() => (linkEditing = tab.id)}>
             <Icon name="link" size={13} />
           </button>
@@ -305,7 +374,13 @@
 {/each}
 
 <style>
-  .label { margin: 4px 0 4px 8px; }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin: 4px 0; }
+  .label { margin: 0 0 0 8px; }
+  .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; }
+  .tools button { padding: 3px 9px; }
+  .tools .danger { color: var(--danger); }
+  .pick { flex: none; width: auto; margin: 0; }
+  .row .remove.on { opacity: 1; color: var(--accent); }
   .block { display: block; }
   .item { border-radius: 8px; }
   .item.dragging { opacity: 0.4; }

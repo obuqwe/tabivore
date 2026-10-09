@@ -175,18 +175,6 @@
 
       <div class="field">
         <label class="switch">
-          <input
-            type="checkbox"
-            bind:checked={settings.confirmDelete}
-            onchange={() => updateSettings({ confirmDelete: settings.confirmDelete })}
-          />
-          <span>{t('options.confirmDelete')}</span>
-        </label>
-        <small>{t('options.confirmDeleteHint')}</small>
-      </div>
-
-      <div class="field">
-        <label class="switch">
           <input type="checkbox" bind:checked={settings.autoArchive} onchange={saveArchive} />
           <span>{t('options.autoArchive')}</span>
         </label>

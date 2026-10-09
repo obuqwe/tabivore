@@ -2,6 +2,8 @@
   "extDescription": "向后滑动即可关闭通过链接打开的标签页，并返回来源标签页，就像在 Arc 中一样。",
   "cmdStashTab": "搁置当前标签页",
   "cmdStashGroup": "搁置当前标签页所在的分组",
+  "cmdStashTabKeep": "搁置当前标签页并保持打开",
+  "cmdStashTabClose": "搁置当前标签页并关闭",
   "common": {
     "cancel": "取消",
     "save": "保存",
@@ -19,16 +21,12 @@
     "atStart": "$1：已在最前",
     "atEnd": "$1：已在最后"
   },
-  "confirm": {
-    "deleteTab": "从搁置区移除这个标签页？",
-    "deleteGroup": "移除分组“$1”？",
-    "deleteNote": "移除这条引文或笔记？",
-    "dontAsk": "不再询问"
-  },
   "menu": {
     "stashTab": "搁置标签页",
     "stashQuote": "带引用搁置…",
-    "stashLink": "搁置链接"
+    "stashLink": "搁置链接",
+    "stashTabKeep": "搁置并保持标签页打开",
+    "stashTabClose": "搁置并关闭标签页"
   },
   "action": {
     "stash": "搁置此标签页",
@@ -75,9 +73,7 @@
     "closeAfterStashHint": "可释放标签页占用的内存。默认关闭：标签页保持打开，搁置架上只会多出一条记录。",
     "shortcuts": "键盘快捷键",
     "shortcutNone": "未设置",
-    "shortcutsChange": "更改快捷键…",
-    "confirmDelete": "从搁置区删除前询问",
-    "confirmDeleteHint": "如果勾选了“不再询问”，可以在此处重新开启。"
+    "shortcutsChange": "更改快捷键…"
   },
   "backup": {
     "title": "备份",
@@ -168,7 +164,8 @@
   "group": {
     "name": "分组名称",
     "rename": "重命名分组",
-    "delete": "删除分组"
+    "delete": "删除分组",
+    "openFound": "打开找到的（$1）"
   },
   "stashed": {
     "title": "已搁置的标签页",
@@ -207,5 +204,34 @@
     "days": {
       "other": "$1 天"
     }
+  },
+  "undo": {
+    "removed": "已删除",
+    "removedMany": "已删除：$1",
+    "undo": "撤销",
+    "restored": "已恢复",
+    "moved": "已移入分组"
+  },
+  "bulk": {
+    "tools": "对搁置标签页的操作",
+    "select": "选择",
+    "done": "完成",
+    "all": "全选",
+    "none": "取消全选",
+    "open": "打开所选",
+    "delete": "删除所选",
+    "openAll": "全部打开（$1）",
+    "clearAuto": "清空自动归档（$1）",
+    "pick": "选择：$1",
+    "selected": "已选：$1",
+    "opened": "已打开：$1"
+  },
+  "pin": {
+    "pin": "置顶",
+    "unpin": "取消置顶"
+  },
+  "dnd": {
+    "added": "已添加到分组“$1”",
+    "duplicate": "分组“$1”中已有此页面"
   }
 }

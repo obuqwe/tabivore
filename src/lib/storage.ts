@@ -30,8 +30,6 @@ export interface Settings {
   closeAfterStash: boolean;
   /** A click on the toolbar icon puts the current tab on the shelf; off, it opens these settings. */
   stashOnIconClick: boolean;
-  /** Ask before a tab, a group or a quote is removed from the shelf; off once "don't ask again" is ticked. */
-  confirmDelete: boolean;
   /** How much of each entry on the shelf is shown: one line, the usual lines, or with quotes and notes. */
   shelfDensity: ShelfDensity;
 }
@@ -56,7 +54,6 @@ export const DEFAULT_SETTINGS: Settings = {
   liftStorageLimit: false,
   closeAfterStash: false,
   stashOnIconClick: true,
-  confirmDelete: true,
   shelfDensity: 'standard',
 };
 

@@ -2,6 +2,8 @@
   "extDescription": "リンクから開いたタブを、戻るスワイプで閉じて元のタブに戻ります。Arc のような操作感です。",
   "cmdStashTab": "現在のタブを保留する",
   "cmdStashGroup": "現在のタブのグループを保留する",
+  "cmdStashTabKeep": "現在のタブを保留して開いたままにする",
+  "cmdStashTabClose": "現在のタブを保留して閉じる",
   "common": {
     "cancel": "キャンセル",
     "save": "保存",
@@ -19,16 +21,12 @@
     "atStart": "$1: すでに先頭です",
     "atEnd": "$1: すでに末尾です"
   },
-  "confirm": {
-    "deleteTab": "このタブを保留リストから削除しますか？",
-    "deleteGroup": "グループ「$1」を削除しますか？",
-    "deleteNote": "この引用またはメモを削除しますか？",
-    "dontAsk": "今後は確認しない"
-  },
   "menu": {
     "stashTab": "タブを保留",
     "stashQuote": "引用付きで保留…",
-    "stashLink": "リンクを保留"
+    "stashLink": "リンクを保留",
+    "stashTabKeep": "保留してタブは開いたままにする",
+    "stashTabClose": "保留してタブを閉じる"
   },
   "action": {
     "stash": "このタブを保留",
@@ -75,9 +73,7 @@
     "closeAfterStashHint": "タブのメモリを解放します。既定ではオフで、タブは開いたまま棚に記録だけが追加されます。",
     "shortcuts": "キーボードショートカット",
     "shortcutNone": "未設定",
-    "shortcutsChange": "ショートカットを変更…",
-    "confirmDelete": "保留リストから削除する前に確認する",
-    "confirmDeleteHint": "「今後は確認しない」をオンにした場合は、ここで再びオンにできます。"
+    "shortcutsChange": "ショートカットを変更…"
   },
   "backup": {
     "title": "バックアップ",
@@ -168,7 +164,8 @@
   "group": {
     "name": "グループ名",
     "rename": "グループ名を変更",
-    "delete": "グループを削除"
+    "delete": "グループを削除",
+    "openFound": "見つかったタブを開く（$1）"
   },
   "stashed": {
     "title": "保留したタブ",
@@ -207,5 +204,34 @@
     "days": {
       "other": "$1 日"
     }
+  },
+  "undo": {
+    "removed": "削除しました",
+    "removedMany": "削除しました: $1",
+    "undo": "元に戻す",
+    "restored": "元に戻しました",
+    "moved": "グループに移動しました"
+  },
+  "bulk": {
+    "tools": "保留したタブの操作",
+    "select": "選択",
+    "done": "完了",
+    "all": "すべて選択",
+    "none": "選択を解除",
+    "open": "選択したタブを開く",
+    "delete": "選択したタブを削除",
+    "openAll": "すべて開く（$1）",
+    "clearAuto": "自動アーカイブを空にする（$1）",
+    "pick": "選択: $1",
+    "selected": "選択中: $1",
+    "opened": "開きました: $1"
+  },
+  "pin": {
+    "pin": "先頭に固定",
+    "unpin": "固定を解除"
+  },
+  "dnd": {
+    "added": "グループ「$1」に追加しました",
+    "duplicate": "グループ「$1」にはこのページが既にあります"
   }
 }

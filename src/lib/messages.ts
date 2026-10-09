@@ -51,10 +51,10 @@ export interface CommandResult {
 
 /** Messages sent from our own pages (popup, new tab) to the background service worker. */
 export type UiMessage =
-  /** Defaults to the active tab of the focused window. */
-  | { type: 'stash-tab'; tabId?: number }
-  /** Defaults to the group of the active tab. */
-  | { type: 'stash-group'; groupId?: number }
+  /** Defaults to the active tab of the focused window. `closeTab` overrides "close after stashing" once. */
+  | { type: 'stash-tab'; tabId?: number; closeTab?: boolean }
+  /** Defaults to the group of the active tab. `closeTab` overrides "close after stashing" once. */
+  | { type: 'stash-group'; groupId?: number; closeTab?: boolean }
   | { type: 'restore-group'; id: string }
   | { type: 'stash-link'; url: string; title?: string };
 

@@ -27,6 +27,9 @@ export default defineConfig({
         suggested_key: { default: 'Alt+Shift+G' },
         description: '__MSG_cmdStashGroup__',
       },
+      // No default keys: Shift cannot be combined with a hotkey, so the one-off variants get their own commands.
+      'stash-tab-keep': { description: '__MSG_cmdStashTabKeep__' },
+      'stash-tab-close': { description: '__MSG_cmdStashTabClose__' },
     },
   },
 });

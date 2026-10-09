@@ -53,9 +53,9 @@ async function runUiCommand(message: UiMessage): Promise<CommandResult> {
   const run = (): Promise<CommandResult> => {
     switch (message.type) {
       case 'stash-tab':
-        return stash.stashTab(message.tabId);
+        return stash.stashTab(message.tabId, {}, message.closeTab);
       case 'stash-group':
-        return stash.stashGroup(message.groupId);
+        return stash.stashGroup(message.groupId, message.closeTab);
       case 'restore-group':
         return stash.restoreGroup(message.id);
       case 'stash-link':
@@ -119,6 +119,9 @@ export default defineBackground(() => {
   chrome.commands.onCommand.addListener((command) => {
     if (command === 'stash-tab') void stash.stashTab();
     if (command === 'stash-group') void stash.stashGroup();
+    // One-off versions that ignore "close after stashing"; no default keys (assign at chrome://extensions/shortcuts).
+    if (command === 'stash-tab-keep') void stash.stashTab(undefined, {}, false);
+    if (command === 'stash-tab-close') void stash.stashTab(undefined, {}, true);
   });
 
   // Menu titles follow the browser's language, so rebuild them on install and on every browser start.
@@ -132,6 +135,9 @@ export default defineBackground(() => {
         title: t('menu.stashTab'),
         contexts: ['page', 'frame', 'editable', 'image', 'video', 'audio', 'action'],
       });
+      // Right-click on the toolbar icon: a one-off stash that ignores "close after stashing".
+      chrome.contextMenus.create({ id: 'stash-tab-keep', title: t('menu.stashTabKeep'), contexts: ['action'] });
+      chrome.contextMenus.create({ id: 'stash-tab-close', title: t('menu.stashTabClose'), contexts: ['action'] });
       // With text selected the menu offers to keep it as a quote instead.
       chrome.contextMenus.create({ id: 'stash-quote', title: t('menu.stashQuote'), contexts: ['selection'] });
       chrome.contextMenus.create({ id: 'stash-link', title: t('menu.stashLink'), contexts: ['link'] });
@@ -161,6 +167,8 @@ export default defineBackground(() => {
   void loadSettings().then((settings) => (shown ??= { language: settings.language, icon: settings.stashOnIconClick }));
   chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     if (info.menuItemId === 'stash-tab' && tab?.id !== undefined) void stash.stashTab(tab.id);
+    if (info.menuItemId === 'stash-tab-keep' && tab?.id !== undefined) void stash.stashTab(tab.id, {}, false);
+    if (info.menuItemId === 'stash-tab-close' && tab?.id !== undefined) void stash.stashTab(tab.id, {}, true);
     if (info.menuItemId === 'stash-quote' && tab?.id !== undefined) {
       const quote = info.selectionText ?? '';
       await ensureLocale();

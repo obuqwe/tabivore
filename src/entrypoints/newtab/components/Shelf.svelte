@@ -1,15 +1,15 @@
 <script lang="ts">
   import { t } from '@/lib/t';
   import { stashedGroupsItem, stashedTabsItem } from '@/lib/shelf-storage';
-  import { groupMatches, tabMatches } from '@/lib/shelf';
+  import { groupMatches, pinnedFirst, tabMatches } from '@/lib/shelf';
   import { stored } from '@/lib/stored.svelte';
   import { cleanDensity } from '@/lib/density';
   import { useSetting } from '@/lib/settings.svelte';
   import Icon from '@/lib/ui/Icon.svelte';
-  import ConfirmHost from './ConfirmHost.svelte';
-  import GroupCard from './GroupCard.svelte';
+    import GroupCard from './GroupCard.svelte';
   import OpenGroups from './OpenGroups.svelte';
   import StashedTabs from './StashedTabs.svelte';
+  import UndoHost from './UndoHost.svelte';
 
   const groups = stored(stashedGroupsItem, []);
   const tabs = stored(stashedTabsItem, []);
@@ -37,7 +37,7 @@
   const isEmpty = $derived(groups.ready && tabs.ready && groups.value.length === 0 && tabs.value.length === 0);
   const hasItems = $derived(groups.value.length > 0 || tabs.value.length > 0);
   const searching = $derived(query.trim() !== '');
-  const shownGroups = $derived(groups.value.filter((group) => groupMatches(group, query)));
+  const shownGroups = $derived(pinnedFirst(groups.value.filter((group) => groupMatches(group, query))));
   const shownTabs = $derived(tabs.value.filter((tab) => tabMatches(tab, query)));
   const noMatches = $derived(searching && hasItems && shownGroups.length === 0 && shownTabs.length === 0);
 </script>
@@ -83,7 +83,7 @@
     <p class="empty">{shortcut ? t('shelf.emptyWithShortcut', shortcut) : t('shelf.empty')}</p>
   {/if}
 
-  <ConfirmHost />
+  <UndoHost />
 </section>
 
 <style>

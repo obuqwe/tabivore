@@ -28,6 +28,18 @@ describe('backup file', () => {
     expect(parseBackup(JSON.stringify(old), DEFAULTS)).toEqual({ ok: true, data: data() });
   });
 
+  it('keeps pins and reads files without them', () => {
+    const pinned = data({
+      stashedTabs: [{ id: 't1', url: 'https://a.example/', title: 'A', savedAt: 1, pinned: true }],
+      stashedGroups: [{ id: 'g1', title: 'W', color: 'red', tabs: [{ url: 'https://w.example/', title: 'W' }], savedAt: 3, pinned: true }],
+    });
+    expect(roundTrip(pinned)).toEqual({ ok: true, data: pinned });
+    const raw = buildBackup(data());
+    (raw.data.stashedTabs[0] as unknown as Record<string, unknown>).pinned = 'yes';
+    const result = parseBackup(JSON.stringify(raw), DEFAULTS);
+    expect(result.ok && 'pinned' in result.data.stashedTabs[0]!).toBe(false);
+  });
+
   it('is named by date', () => {
     expect(backupFileName(new Date(2026, 9, 5))).toBe('tabivore-2026-10-05.json');
   });

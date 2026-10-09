@@ -2,6 +2,8 @@
   "extDescription": "Deslizar atrás cierra la pestaña abierta desde un enlace y vuelve a la de origen, como en Arc.",
   "cmdStashTab": "Apartar la pestaña actual",
   "cmdStashGroup": "Apartar el grupo de la pestaña actual",
+  "cmdStashTabKeep": "Apartar la pestaña actual y dejarla abierta",
+  "cmdStashTabClose": "Apartar la pestaña actual y cerrarla",
   "common": {
     "cancel": "Cancelar",
     "save": "Guardar",
@@ -19,16 +21,12 @@
     "atStart": "$1: ya es el primero",
     "atEnd": "$1: ya es el último"
   },
-  "confirm": {
-    "deleteTab": "¿Quitar esta pestaña del estante?",
-    "deleteGroup": "¿Quitar el grupo «$1»?",
-    "deleteNote": "¿Quitar esta cita o nota?",
-    "dontAsk": "No volver a preguntar"
-  },
   "menu": {
     "stashTab": "Apartar pestaña",
     "stashQuote": "Apartar con cita…",
-    "stashLink": "Apartar enlace"
+    "stashLink": "Apartar enlace",
+    "stashTabKeep": "Apartar sin cerrar la pestaña",
+    "stashTabClose": "Apartar y cerrar la pestaña"
   },
   "action": {
     "stash": "Apartar esta pestaña",
@@ -75,9 +73,7 @@
     "closeAfterStashHint": "Libera la memoria de la pestaña. Desactivado por defecto: la pestaña sigue abierta y solo queda una entrada en el estante.",
     "shortcuts": "Atajos de teclado",
     "shortcutNone": "sin asignar",
-    "shortcutsChange": "Cambiar atajos…",
-    "confirmDelete": "Preguntar antes de quitar del estante",
-    "confirmDeleteHint": "Vuelva a activarlo aquí si marcó «No volver a preguntar»."
+    "shortcutsChange": "Cambiar atajos…"
   },
   "backup": {
     "title": "Copia de seguridad",
@@ -168,7 +164,8 @@
   "group": {
     "name": "Nombre del grupo",
     "rename": "Cambiar nombre del grupo",
-    "delete": "Eliminar grupo"
+    "delete": "Eliminar grupo",
+    "openFound": "Abrir encontradas ($1)"
   },
   "stashed": {
     "title": "Pestañas apartadas",
@@ -210,5 +207,34 @@
       "one": "$1 día",
       "other": "$1 días"
     }
+  },
+  "undo": {
+    "removed": "Eliminado",
+    "removedMany": "Eliminado: $1",
+    "undo": "Deshacer",
+    "restored": "Restaurado",
+    "moved": "Movido al grupo"
+  },
+  "bulk": {
+    "tools": "Acciones con las pestañas guardadas",
+    "select": "Seleccionar",
+    "done": "Listo",
+    "all": "Seleccionar todo",
+    "none": "Quitar selección",
+    "open": "Abrir seleccionadas",
+    "delete": "Eliminar seleccionadas",
+    "openAll": "Abrir todas ($1)",
+    "clearAuto": "Vaciar archivo automático ($1)",
+    "pick": "Seleccionar: $1",
+    "selected": "Seleccionadas: $1",
+    "opened": "Abiertas: $1"
+  },
+  "pin": {
+    "pin": "Fijar arriba",
+    "unpin": "Dejar de fijar"
+  },
+  "dnd": {
+    "added": "Añadido al grupo «$1»",
+    "duplicate": "El grupo «$1» ya tiene esta página"
   }
 }

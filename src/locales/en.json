@@ -2,6 +2,8 @@
   "extDescription": "Swipe back closes a tab opened from a link and returns to the one you came from, like in Arc.",
   "cmdStashTab": "Stash the current tab",
   "cmdStashGroup": "Stash the group of the current tab",
+  "cmdStashTabKeep": "Stash the current tab and keep it open",
+  "cmdStashTabClose": "Stash the current tab and close it",
   "common": {
     "cancel": "Cancel",
     "save": "Save",
@@ -19,16 +21,12 @@
     "atStart": "$1: already first",
     "atEnd": "$1: already last"
   },
-  "confirm": {
-    "deleteTab": "Remove this tab from the shelf?",
-    "deleteGroup": "Remove the group “$1”?",
-    "deleteNote": "Remove this quote or note?",
-    "dontAsk": "Don’t ask again"
-  },
   "menu": {
     "stashTab": "Stash tab",
     "stashQuote": "Stash with quote…",
-    "stashLink": "Stash link"
+    "stashLink": "Stash link",
+    "stashTabKeep": "Stash and keep tab open",
+    "stashTabClose": "Stash and close tab"
   },
   "action": {
     "stash": "Stash this tab",
@@ -75,9 +73,7 @@
     "closeAfterStashHint": "Frees the tab’s memory. Off by default: the tab stays open and only gets a mark on the shelf.",
     "shortcuts": "Keyboard shortcuts",
     "shortcutNone": "not set",
-    "shortcutsChange": "Change shortcuts…",
-    "confirmDelete": "Ask before deleting from the shelf",
-    "confirmDeleteHint": "Turn it back on here if you ticked “Don’t ask again”."
+    "shortcutsChange": "Change shortcuts…"
   },
   "backup": {
     "title": "Backup",
@@ -168,7 +164,8 @@
   "group": {
     "name": "Group name",
     "rename": "Rename group",
-    "delete": "Delete group"
+    "delete": "Delete group",
+    "openFound": "Open found ($1)"
   },
   "stashed": {
     "title": "Stashed tabs",
@@ -210,5 +207,34 @@
       "one": "$1 day",
       "other": "$1 days"
     }
+  },
+  "undo": {
+    "removed": "Deleted",
+    "removedMany": "Deleted: $1",
+    "undo": "Undo",
+    "restored": "Restored",
+    "moved": "Moved to the group"
+  },
+  "bulk": {
+    "tools": "Actions on stashed tabs",
+    "select": "Select",
+    "done": "Done",
+    "all": "Select all",
+    "none": "Deselect all",
+    "open": "Open selected",
+    "delete": "Delete selected",
+    "openAll": "Open all ($1)",
+    "clearAuto": "Clear auto-archive ($1)",
+    "pick": "Select: $1",
+    "selected": "Selected: $1",
+    "opened": "Opened: $1"
+  },
+  "pin": {
+    "pin": "Pin to top",
+    "unpin": "Unpin"
+  },
+  "dnd": {
+    "added": "Added to the group “$1”",
+    "duplicate": "The group “$1” already has this page"
   }
 }

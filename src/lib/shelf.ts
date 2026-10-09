@@ -26,6 +26,8 @@ export interface StashedTab {
   annotations?: Annotation[];
   /** Put on the shelf by auto-archive rather than by the user. */
   source?: 'auto';
+  /** Kept above the others on the shelf. */
+  pinned?: boolean;
 }
 
 export interface StashedGroupTab {
@@ -39,6 +41,8 @@ export interface StashedGroup {
   color: GroupColor;
   tabs: StashedGroupTab[];
   savedAt: number;
+  /** Kept above the others on the shelf. */
+  pinned?: boolean;
 }
 
 /** Colors of Chrome's tab groups, tuned to read on both light and dark pages. */
@@ -140,7 +144,8 @@ export function addStashedTab(list: StashedTab[], tab: StashedTab): StashedTab[]
   const previous = list.find((t) => t.url === tab.url);
   const annotations = (tab.annotations ?? []).reduce(addAnnotation, previous?.annotations ?? []);
   const { annotations: _own, ...rest } = tab;
-  const merged: StashedTab = { ...rest, ...(annotations.length ? { annotations } : {}) };
+  const pinned = tab.pinned || previous?.pinned;
+  const merged: StashedTab = { ...rest, ...(annotations.length ? { annotations } : {}), ...(pinned ? { pinned: true } : {}) };
   return [merged, ...list.filter((t) => t.url !== tab.url)];
 }
 
@@ -400,8 +405,11 @@ function meaningfulQuery(url: URL): string {
     .join('&');
 }
 
+/** The #/route or #!/route of a hash-routed app; any other fragment is just a place on the page. */
+const routeOf = (url: URL): string => (/^#!?\//.test(url.hash) ? url.hash : '');
+
 /**
- * The same page, not just the same site: scheme, "www.", the #fragment and tracking parameters
+ * The same page, not just the same site: scheme, "www.", a plain #fragment (not a #/route) and tracking parameters
  * (utm_*, fbclid…) do not matter; the path and the other query parameters do.
  */
 export function isSamePage(a: string, b: string): boolean {
@@ -415,7 +423,8 @@ export function isSamePage(a: string, b: string): boolean {
       domainOf(a) === domainOf(b) &&
       x.port === y.port &&
       path(x) === path(y) &&
-      meaningfulQuery(x) === meaningfulQuery(y)
+      meaningfulQuery(x) === meaningfulQuery(y) &&
+      routeOf(x) === routeOf(y)
     );
   } catch {
     return false;
@@ -601,3 +610,130 @@ export function moveBefore<T extends { id: string }>(list: T[], fromId: string, 
   if (from === -1 || to === -1) return list;
   return moveItem(list, from, to);
 }
+
+/** The list with pinned items first; the order inside both parts is kept (a new list, the items are the same). */
+export function pinnedFirst<T extends { pinned?: boolean }>(list: T[]): T[] {
+  return [...list.filter((item) => item.pinned), ...list.filter((item) => !item.pinned)];
+}
+
+/** Pin or unpin one item (the stored order stays; pinnedFirst puts it up). The same list when nothing changes. */
+export function setPinned<T extends { id: string; pinned?: boolean }>(list: T[], id: string, pinned: boolean): T[] {
+  if (!list.some((item) => item.id === id && !!item.pinned !== pinned)) return list;
+  return list.map((item) => {
+    if (item.id !== id) return item;
+    const { pinned: _old, ...rest } = item;
+    return (pinned ? { ...rest, pinned: true } : rest) as T;
+  });
+}
+
+/**
+ * Move `fromId` to the place of `toId` in the displayed order (pinned first). An item stays in its
+ * own part: a pinned one cannot go below the pinned ones, nor an unpinned one above them.
+ * The same list when nothing moves.
+ */
+export function moveBeforeInPart<T extends { id: string; pinned?: boolean }>(list: T[], fromId: string, toId: string): T[] {
+  const shown = pinnedFirst(list);
+  const from = shown.find((item) => item.id === fromId);
+  const to = shown.find((item) => item.id === toId);
+  if (!from || !to || from === to || !from.pinned !== !to.pinned) return list;
+  return moveBefore(shown, fromId, toId);
+}
+
+/** One place up (-1) or down (+1) in the displayed order, inside the item's own part (see moveBeforeInPart). */
+export function stepInPart<T extends { id: string; pinned?: boolean }>(list: T[], id: string, delta: -1 | 1): T[] {
+  const shown = pinnedFirst(list);
+  const at = shown.findIndex((item) => item.id === id);
+  const next = shown[at + delta];
+  if (at === -1 || !next || !shown[at]!.pinned !== !next.pinned) return list;
+  return moveItem(shown, at, at + delta);
+}
+
+/** An item taken off a list, with the place it had. */
+export interface Removed<T> {
+  item: T;
+  index: number;
+}
+
+/** The list without the items whose ids are given, and what was taken (in list order, with the old places). */
+export function removeMany<T extends { id: string }>(list: T[], ids: Iterable<string>): { list: T[]; removed: Removed<T>[] } {
+  const set = new Set(ids);
+  const removed: Removed<T>[] = [];
+  list.forEach((item, index) => {
+    if (set.has(item.id)) removed.push({ item, index });
+  });
+  return removed.length ? { list: list.filter((item) => !set.has(item.id)), removed } : { list, removed };
+}
+
+/**
+ * Put removed items back at their old places (as far as the list still reaches). Skipped are the ones
+ * whose id is on the list again and those `taken` says are there under another id.
+ */
+export function restoreRemoved<T extends { id: string }>(list: T[], removed: Removed<T>[], taken: (list: T[], item: T) => boolean = () => false): T[] {
+  const next = [...list];
+  for (const { item, index } of [...removed].sort((a, b) => a.index - b.index)) {
+    if (next.some((have) => have.id === item.id) || taken(next, item)) continue;
+    next.splice(Math.min(index, next.length), 0, item);
+  }
+  return next;
+}
+
+/** Is a tab with this address on the list under another id? For restoreRemoved: the shelf keeps one entry per address. */
+export const tabAddressTaken = (list: StashedTab[], item: StashedTab): boolean => urlTaken(list, item.id, item.url);
+
+/** Put an annotation back at its old place on the tab. */
+export function insertAnnotation(tab: StashedTab, index: number, annotation: Annotation): StashedTab {
+  const list = [...(tab.annotations ?? [])];
+  list.splice(Math.min(Math.max(index, 0), list.length), 0, annotation);
+  return { ...tab, annotations: list.slice(-MAX_ANNOTATIONS) };
+}
+
+/** Remove one link of a group by position; a group left empty stays (the caller decides). */
+export function removeGroupTab(group: StashedGroup, index: number): StashedGroup {
+  if (index < 0 || index >= group.tabs.length) return group;
+  return { ...group, tabs: group.tabs.filter((_, i) => i !== index) };
+}
+
+export type MoveToGroup =
+  | { status: 'added'; tabs: StashedTab[]; groups: StashedGroup[]; removed: Removed<StashedTab>; at: number }
+  | { status: 'duplicate' | 'missing' };
+
+/**
+ * Take a separate tab off the shelf and add its link to the end of a group. When the group already has
+ * the same page (see isSamePage) nothing changes and the tab stays where it is.
+ */
+export function moveTabToGroup(tabs: StashedTab[], groups: StashedGroup[], tabId: string, groupId: string): MoveToGroup {
+  const index = tabs.findIndex((tab) => tab.id === tabId);
+  const group = groups.find((g) => g.id === groupId);
+  if (index === -1 || !group) return { status: 'missing' };
+  const tab = tabs[index]!;
+  if (group.tabs.some((have) => have.url === tab.url || isSamePage(have.url, tab.url))) return { status: 'duplicate' };
+  return {
+    status: 'added',
+    tabs: tabs.filter((x) => x.id !== tabId),
+    groups: groups.map((g) => (g.id === groupId ? { ...g, tabs: [...g.tabs, { url: tab.url, title: tab.title }] } : g)),
+    removed: { item: tab, index },
+    at: group.tabs.length,
+  };
+}
+
+/** Undo moveTabToGroup: the link leaves the group (found at `at`, else by address) and the tab returns to its place. */
+export function undoMoveToGroup(
+  tabs: StashedTab[],
+  groups: StashedGroup[],
+  groupId: string,
+  removed: Removed<StashedTab>,
+  at: number,
+): { tabs: StashedTab[]; groups: StashedGroup[] } {
+  const url = removed.item.url;
+  return {
+    tabs: restoreRemoved(tabs, [removed], tabAddressTaken),
+    groups: groups.map((g) => {
+      if (g.id !== groupId) return g;
+      const index = g.tabs[at]?.url === url ? at : g.tabs.map((x) => x.url).lastIndexOf(url);
+      return removeGroupTab(g, index);
+    }),
+  };
+}
+
+/** Ids of the tabs that auto-archive put on the shelf and the user did not pin. */
+export const autoArchivedIds = (tabs: StashedTab[]): string[] => tabs.filter((tab) => tab.source === 'auto' && !tab.pinned).map((tab) => tab.id);

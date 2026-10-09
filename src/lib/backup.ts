@@ -86,6 +86,7 @@ function cleanTabs(raw: unknown, now: number): StashedTab[] {
       savedAt: time(item.savedAt, now),
       ...(annotations.length ? { annotations } : {}),
       ...(item.source === 'auto' ? { source: 'auto' as const } : {}),
+      ...(item.pinned === true ? { pinned: true } : {}),
     });
   }
   return out;
@@ -107,6 +108,7 @@ function cleanGroups(raw: unknown, now: number): StashedGroup[] {
       color: isGroupColor(color) ? color : 'grey',
       tabs,
       savedAt: time(item.savedAt, now),
+      ...(item.pinned === true ? { pinned: true } : {}),
     });
   }
   return out;

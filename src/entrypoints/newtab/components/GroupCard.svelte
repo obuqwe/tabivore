@@ -2,9 +2,12 @@
   import { t } from '@/lib/t';
   import { command } from '@/lib/api';
   import { logError } from '@/lib/error-log';
-  import { colorOf, describeSaveError, domainOf, editGroupTab, formatFullDate, formatSavedAt, highlightParts, removeById, saveGroup, tabsCount, visibleGroupTabs, type StashedGroup, type StashedGroupTab } from '@/lib/shelf';
+  import { colorOf, describeSaveError, domainOf, editGroupTab, formatFullDate, formatSavedAt, highlightParts, saveGroup, setPinned, tabsCount, visibleGroupTabs, type StashedGroup, type StashedGroupTab } from '@/lib/shelf';
   import { stashedGroupsItem, updateItem } from '@/lib/shelf-storage';
-  import { askDelete } from '@/lib/confirm.svelte';
+  import { addTabToGroup, deleteGroup } from '@/lib/shelf-actions';
+  import { announce } from '@/lib/announce.svelte';
+  import { isTabDrag, TAB_DRAG_TYPE } from '@/lib/drag';
+  import { openUrls } from '@/lib/open-tabs';
   import { cleanDensity } from '@/lib/density';
   import { useSetting } from '@/lib/settings.svelte';
   import Favicon from '@/lib/ui/Favicon.svelte';
@@ -79,10 +82,28 @@
     if (title && title !== group.title) void updateItem(stashedGroupsItem, (list) => saveGroup(list, { ...$state.snapshot(group), title }));
   }
 
-  const remove = () =>
-    void askDelete(t('confirm.deleteGroup', group.title || t('common.untitled')), () =>
-      void updateItem(stashedGroupsItem, (list) => removeById(list, group.id)),
-    );
+  const remove = () => void deleteGroup(group.id);
+
+  const pin = () => void updateItem(stashedGroupsItem, (list) => setPinned(list, group.id, !group.pinned));
+
+  /** Open the links the search found, in background tabs (the whole group opens with the Open button). */
+  async function openFound() {
+    const n = await openUrls(rows.map((row) => row.tab.url));
+    announce(t('bulk.opened', tabsCount(n)));
+  }
+
+  /** A tab dragged from the shelf's list onto the card joins the group. */
+  let over = $state(false);
+  async function dropTab(event: DragEvent) {
+    event.preventDefault();
+    over = false;
+    const id = event.dataTransfer?.getData(TAB_DRAG_TYPE);
+    if (!id) return;
+    const name = group.title || t('common.untitled');
+    const result = await addTabToGroup(id, group.id);
+    if (result === 'added') announce(t('dnd.added', name));
+    else if (result === 'duplicate') onerror(t('dnd.duplicate', name));
+  }
 
   const focusOnMount = (node: HTMLInputElement) => {
     node.focus();
@@ -99,7 +120,21 @@
   The click on the card is a mouse convenience only: the title button is the keyboard and screen reader control
   for the same toggle, so the wrapper is presentational and the card itself is a named group.
 -->
-<div class="card group" role="presentation" onclick={toggleFromCard}>
+<div
+  class="card group"
+  class:over
+  role="presentation"
+  onclick={toggleFromCard}
+  ondragover={(e) => {
+    if (!isTabDrag(e)) return;
+    e.preventDefault();
+    over = true;
+  }}
+  ondragleave={(e) => {
+    if (!(e.currentTarget as Element).contains(e.relatedTarget as Node | null)) over = false;
+  }}
+  ondrop={dropTab}
+>
   <div class="stripe" style="background:{colorOf(group.color)}"></div>
   <div class="body" role="group" aria-labelledby={renaming ? undefined : titleId} aria-label={renaming ? t('group.name') : undefined}>
     <div class="head">
@@ -126,8 +161,14 @@
       <span class="muted" title={formatFullDate(group.savedAt)}>
         {tabsCount(group.tabs.length)} · {formatSavedAt(group.savedAt)}
       </span>
+      <button class="icon pin" class:on={group.pinned} aria-label={t('pin.pin')} aria-pressed={!!group.pinned} title={group.pinned ? t('pin.unpin') : t('pin.pin')} onclick={pin}>
+        <Icon name="pin" size={13} />
+      </button>
       <button class="icon" aria-label={t('group.rename')} onclick={startRename}><Icon name="pencil" size={13} /></button>
       <button class="icon" aria-label={t('group.delete')} onclick={remove}><Icon name="x" size={14} /></button>
+      {#if searching && rows.length > 0}
+        <button onclick={openFound}>{t('group.openFound', rows.length)}</button>
+      {/if}
       <button onclick={open}>{t('common.open')}</button>
     </div>
 
@@ -167,6 +208,8 @@
 
 <style>
   .group { display: flex; overflow: hidden; cursor: pointer; }
+  .group.over { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .pin.on { color: var(--accent); }
   .stripe { width: 6px; flex: none; }
   .body { flex: 1; min-width: 0; padding: 10px 12px; }
   .head { display: flex; align-items: center; gap: 6px; }
