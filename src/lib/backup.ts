@@ -1,8 +1,9 @@
 /** Export and import of everything the user keeps in the extension, as one JSON file. */
 
-import { NOTE_MAX, QUOTE_MAX } from './limits';
 import {
-  clip,
+  cleanAnnotation,
+  MAX_ANNOTATIONS,
+  type Annotation,
   isGroupColor,
   isStashableUrl,
   newId,
@@ -11,11 +12,12 @@ import {
   type StashedGroup,
   type StashedTab,
 } from './shelf';
+import { SHELF_DENSITIES } from './density';
 
 export const BACKUP_APP = 'tabivore';
 /** What the files exported before the rename say; they are still accepted. */
 const LEGACY_BACKUP_APP = 'arc-back';
-export const BACKUP_VERSION = 1;
+export const BACKUP_VERSION = 2;
 
 export interface BackupData {
   sites: Site[];
@@ -73,15 +75,16 @@ function cleanTabs(raw: unknown, now: number): StashedTab[] {
   for (const item of array(raw)) {
     if (!isRecord(item) || !isStashableUrl(text(item.url))) continue;
     const url = text(item.url);
-    const note = clip(text(item.note), NOTE_MAX);
-    const quote = clip(text(item.quote), QUOTE_MAX);
+    // Version 1 files have one quote and one note per tab; later ones a list of pairs.
+    const found = array(item.annotations).filter(isRecord).map(cleanAnnotation);
+    const legacy = cleanAnnotation(item);
+    const annotations = (found.length ? found : [legacy]).filter((a): a is Annotation => !!a).slice(-MAX_ANNOTATIONS);
     out.push({
       id: text(item.id) || newId(),
       url,
       title: text(item.title) || url,
       savedAt: time(item.savedAt, now),
-      ...(note ? { note } : {}),
-      ...(quote ? { quote } : {}),
+      ...(annotations.length ? { annotations } : {}),
       ...(item.source === 'auto' ? { source: 'auto' as const } : {}),
     });
   }
@@ -116,6 +119,7 @@ export function cleanSettings(raw: unknown, defaults: Record<string, unknown>): 
     language: ['auto', 'en', 'ru', 'es', 'fr', 'zh_CN', 'ja'],
     theme: ['auto', 'light', 'dark'],
     timeFormat: ['auto', '24h', '12h'],
+    shelfDensity: SHELF_DENSITIES,
   };
   const out: Record<string, unknown> = {};
   for (const [key, fallback] of Object.entries(defaults)) {

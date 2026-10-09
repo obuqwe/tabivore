@@ -10,6 +10,21 @@
     "add": "Add",
     "untitled": "Untitled"
   },
+  "reorder": {
+    "up": "Move up",
+    "down": "Move down",
+    "left": "Move left",
+    "right": "Move right",
+    "moved": "$1: position $2 of $3",
+    "atStart": "$1: already first",
+    "atEnd": "$1: already last"
+  },
+  "confirm": {
+    "deleteTab": "Remove this tab from the shelf?",
+    "deleteGroup": "Remove the group “$1”?",
+    "deleteNote": "Remove this quote or note?",
+    "dontAsk": "Don’t ask again"
+  },
   "menu": {
     "stashTab": "Stash tab",
     "stashQuote": "Stash with quote…",
@@ -32,6 +47,11 @@
     "timeAuto": "Automatic (by language)",
     "time24": "24-hour (14:05)",
     "time12": "12-hour (2:05 PM)",
+    "density": "Link size on the shelf",
+    "densityCompact": "Compact",
+    "densityStandard": "Standard",
+    "densityDetailed": "Detailed",
+    "densityHint": "Compact: one line with the site icon and the title. Standard: also the site and date. Detailed: also a few lines of quotes and notes.",
     "swipeClose": "Close a tab with a back swipe",
     "threshold": "Swipe length: $1 px",
     "thresholdHint": "Lower values close the tab with a shorter swipe.",
@@ -55,7 +75,9 @@
     "closeAfterStashHint": "Frees the tab’s memory. Off by default: the tab stays open and only gets a mark on the shelf.",
     "shortcuts": "Keyboard shortcuts",
     "shortcutNone": "not set",
-    "shortcutsChange": "Change shortcuts…"
+    "shortcutsChange": "Change shortcuts…",
+    "confirmDelete": "Ask before deleting from the shelf",
+    "confirmDeleteHint": "Turn it back on here if you ticked “Don’t ask again”."
   },
   "backup": {
     "title": "Backup",
@@ -122,6 +144,10 @@
     "add": "Add to favorite sites: $1",
     "dismiss": "Don’t suggest $1"
   },
+  "link": {
+    "edit": "Edit link",
+    "exists": "This address is already on the shelf"
+  },
   "site": {
     "new": "New site",
     "edit": "Edit site",
@@ -135,7 +161,9 @@
     "empty": "Stash a tab or a group from the extension menu and it will be kept here with its date.",
     "emptyWithShortcut": "Stash a tab ($1) or a group from the extension menu and it will be kept here with its date.",
     "openNow": "Open now:",
-    "stashGroup": "Stash"
+    "stashGroup": "Stash",
+    "search": "Search the shelf",
+    "noMatches": "Nothing found."
   },
   "group": {
     "name": "Group name",
@@ -146,13 +174,15 @@
     "title": "Stashed tabs",
     "auto": "auto-archive",
     "editNote": "Edit note",
+    "removeAnnotation": "Remove this quote or note",
     "addNote": "Add a note",
     "remove": "Remove from the shelf",
     "collapse": "Collapse",
     "expand": "Show in full",
     "quote": "quote",
     "note": "note",
-    "counter": "$1 / $2 · $3 to save"
+    "counter": "$1 / $2 · $3 to save",
+    "inGroup": "Also in: $1"
   },
   "bookmarks": {
     "title": "Bookmarks",

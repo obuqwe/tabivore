@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
   import { t } from '@/lib/t';
   import { hasHistoryAccess, requestHistoryAccess, searchHistory } from '@/lib/history-suggest';
   import { lookupSiteTitle } from '@/lib/site-title';
@@ -30,6 +30,12 @@
   let url = $state(site.url);
   let error = $state('');
   let dialog: HTMLDialogElement;
+  // The dialog is mounted per edit and removed on save, cancel and Escape alike, so focus returns to the opener on destroy.
+  const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+
+  onDestroy(() => {
+    if (opener?.isConnected) opener.focus();
+  });
 
   // Address suggestions from the browser history (an optional permission).
   let access = $state<boolean | undefined>();
@@ -125,9 +131,9 @@
   }
 </script>
 
-<dialog bind:this={dialog} onclose={oncancel} onclick={(e) => e.target === dialog && oncancel()}>
+<dialog bind:this={dialog} aria-labelledby="site-dialog-title" onclose={oncancel} onclick={(e) => e.target === dialog && oncancel()}>
   <form onsubmit={submit}>
-    <h3>{isNew ? t('site.new') : t('site.edit')}</h3>
+    <h3 id="site-dialog-title">{isNew ? t('site.new') : t('site.edit')}</h3>
     <div class="field">
       <label for="site-url">{t('site.address')}</label>
       <div class="combo">
@@ -150,7 +156,11 @@
           <!-- mousedown keeps the focus in the input, so a click picks before the list closes -->
           <ul id="site-suggestions" class="card list" role="listbox" onmousedown={(e) => e.preventDefault()}>
             {#each suggestions as suggestion, index (suggestion.host)}
-              <!-- Keyboard use goes through the input (combobox pattern), so options need no key handler. -->
+              <!--
+                The options are not in the tab order: this is a listbox of the combobox pattern, and the input
+                drives it with the arrow keys, Enter and Escape (aria-activedescendant). The click is a mouse
+                shortcut for the same pick, so the key handler the rule asks for would only duplicate Enter.
+              -->
               <!-- svelte-ignore a11y_click_events_have_key_events -->
               <li
                 id="site-suggestion-{index}"
@@ -212,7 +222,7 @@
   .error { margin: 0; color: var(--danger); }
   .actions { display: flex; gap: 8px; margin-top: 4px; }
   .spacer { flex: 1; }
-  .primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-  .primary:hover { background: var(--accent); filter: brightness(1.1); }
+  .primary { background: var(--accent-solid); border-color: var(--accent-solid); color: var(--on-solid); }
+  .primary:hover { background: var(--accent-solid); filter: brightness(1.1); }
   .danger { color: var(--danger); }
 </style>

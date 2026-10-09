@@ -59,7 +59,7 @@
 
 {#each groups as group (group.id)}
   <div class="card open">
-    <span class="dot" style="background:{colorOf(group.color)}"></span>
+    <span class="dot" style="background:{colorOf(group.color)}" aria-hidden="true"></span>
     <span class="grow ellipsis">
       {t('shelf.openNow')} <strong>{group.title || t('common.untitled')}</strong>
       <span class="muted">· {tabsCount(group.tabs)}</span>

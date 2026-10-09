@@ -28,5 +28,8 @@
   }
   .search input { border: 0; background: transparent; padding: 8px 0; font-size: 14px; }
   .search input:focus-visible { outline: none; }
-  .search:focus-within { border-color: var(--accent); }
+  .search:focus-within { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: 1px; }
+  @media (forced-colors: active) {
+    .search:focus-within { outline-color: Highlight; }
+  }
 </style>

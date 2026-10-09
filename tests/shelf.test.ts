@@ -2,14 +2,27 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { useLocale } from './i18n-setup';
 import {
   addStashedTab,
+  addAnnotation,
+  addNote,
+  MAX_ANNOTATIONS,
+  removeAnnotation,
+  setAnnotationNote,
   clip,
   colorOf,
   countBookmarks,
   describeSaveError,
   domainOf,
+  editGroupTab,
+  editStashedTab,
   formatBytes,
   formatSavedAt,
   genericErrorMessage,
+  groupMatches,
+  groupsWithPage,
+  highlightParts,
+  visibleGroupTabs,
+  matchesQuery,
+  tabMatches,
   isQuotaError,
   quotaMessage,
   hueIndex,
@@ -17,6 +30,7 @@ import {
   letterOf,
   linkTitle,
   looksLikeUrl,
+  moveBefore,
   moveItem,
   normalizeUrl,
   pickIdleTabs,
@@ -29,6 +43,7 @@ import {
   suggestFromHistory,
   suggestSites,
   tabsCount,
+  urlTaken,
   type StashedGroup,
   type StashedTab,
 } from '../src/lib/shelf';
@@ -78,6 +93,22 @@ describe('shelf helpers', () => {
     const same = ['a', 'b'];
     expect(moveItem(same, 1, 1)).toBe(same);
     expect(moveItem(same, 5, 0)).toBe(same);
+  });
+
+  it('moves stashed tabs by id for drag and drop', () => {
+    const items = ['a', 'b', 'c', 'd'].map((id) => ({ id }));
+    const ids = (list: { id: string }[]) => list.map((item) => item.id);
+    expect(ids(moveBefore(items, 'a', 'c'))).toEqual(['b', 'c', 'a', 'd']);
+    expect(ids(moveBefore(items, 'd', 'a'))).toEqual(['d', 'a', 'b', 'c']);
+    expect(ids(moveBefore(items, 'b', 'd'))).toEqual(['a', 'c', 'd', 'b']);
+    expect(ids(moveBefore(items, 'c', 'a'))).toEqual(['c', 'a', 'b', 'd']);
+    expect(moveBefore(items, 'b', 'b')).toBe(items);
+    expect(moveBefore(items, 'x', 'a')).toBe(items);
+    expect(moveBefore(items, 'a', 'x')).toBe(items);
+    expect(ids(items)).toEqual(['a', 'b', 'c', 'd']);
+    const single = [{ id: 'only' }];
+    expect(moveBefore(single, 'only', 'only')).toBe(single);
+    expect(moveBefore(single, 'only', 'other')).toBe(single);
   });
 
   it('puts the newest stashed tab on top without duplicates', () => {
@@ -188,14 +219,49 @@ describe('shelf helpers', () => {
     expect(formatBytes(10 * 1024 * 1024)).toBe('10 МБ');
   });
 
-  it('keeps a note and quote when the same page is stashed again', () => {
-    const withNote: StashedTab = { ...tab('https://a.com', '1'), note: 'зачем', quote: 'цитата' };
+  it('keeps annotations when the same page is stashed again', () => {
+    const withNote: StashedTab = { ...tab('https://a.com', '1'), annotations: [{ quote: 'цитата', note: 'зачем' }] };
     const again = addStashedTab([withNote], tab('https://a.com', '2'));
     expect(again).toHaveLength(1);
-    expect(again[0]).toMatchObject({ id: '2', note: 'зачем', quote: 'цитата' });
-    const replaced = addStashedTab([withNote], { ...tab('https://a.com', '3'), note: 'новая' });
-    expect(replaced[0]).toMatchObject({ note: 'новая', quote: 'цитата' });
-    expect('note' in addStashedTab([], tab('https://b.com'))[0]!).toBe(false);
+    expect(again[0]).toMatchObject({ id: '2', annotations: [{ quote: 'цитата', note: 'зачем' }] });
+    expect('annotations' in addStashedTab([], tab('https://b.com'))[0]!).toBe(false);
+  });
+
+  it('adds a second quote and note as their own pair instead of replacing the first', () => {
+    const one = (id: string, a: { quote?: string; note?: string }) => ({ ...tab('https://a.com', id), annotations: [a] });
+    let list = addStashedTab([], one('1', { quote: 'раз', note: 'про раз' }));
+    list = addStashedTab(list, one('2', { quote: 'два' }));
+    list = addStashedTab(list, one('3', { quote: 'три', note: 'про три' }));
+    expect(list).toHaveLength(1);
+    expect(list[0]!.annotations).toEqual([{ quote: 'раз', note: 'про раз' }, { quote: 'два' }, { quote: 'три', note: 'про три' }]);
+  });
+
+  it('does not repeat a quote that is there; the same quote only gains a missing note', () => {
+    expect(addAnnotation([{ quote: 'a', note: 'n' }], { quote: 'a', note: 'n' })).toEqual([{ quote: 'a', note: 'n' }]);
+    expect(addAnnotation([{ quote: 'a', note: 'n' }], { quote: 'a' })).toEqual([{ quote: 'a', note: 'n' }]);
+    expect(addAnnotation([{ quote: 'a' }], { quote: 'a', note: 'n' })).toEqual([{ quote: 'a', note: 'n' }]);
+    expect(addAnnotation([{ quote: 'a', note: 'n' }], { quote: 'a', note: 'other' })).toHaveLength(2);
+    expect(addAnnotation([{ note: 'n' }], { note: 'n' })).toEqual([{ note: 'n' }]);
+    expect(addAnnotation([{ quote: 'a' }], { note: 'n' })).toEqual([{ quote: 'a' }, { note: 'n' }]);
+  });
+
+  it('keeps the newest annotations when there are too many', () => {
+    const many = Array.from({ length: MAX_ANNOTATIONS }, (_, i) => ({ quote: `q${i}` }));
+    const next = addAnnotation(many, { quote: 'new' });
+    expect(next).toHaveLength(MAX_ANNOTATIONS);
+    expect(next[0]).toEqual({ quote: 'q1' });
+    expect(next.at(-1)).toEqual({ quote: 'new' });
+  });
+
+  it('changes, removes and adds notes on one annotation', () => {
+    const base: StashedTab = { ...tab('https://a.com', '1'), annotations: [{ quote: 'a', note: 'n' }, { quote: 'b' }] };
+    expect(setAnnotationNote(base, 1, ' про b ').annotations).toEqual([{ quote: 'a', note: 'n' }, { quote: 'b', note: 'про b' }]);
+    expect(setAnnotationNote(base, 0, '').annotations).toEqual([{ quote: 'a' }, { quote: 'b' }]);
+    expect(setAnnotationNote({ ...tab('https://a.com'), annotations: [{ note: 'solo' }] }, 0, '')).not.toHaveProperty('annotations');
+    expect(addNote(base, 'свободная').annotations?.at(-1)).toEqual({ note: 'свободная' });
+    expect(addNote(base, '  ')).toBe(base);
+    expect(removeAnnotation(base, 0).annotations).toEqual([{ quote: 'b' }]);
+    expect(removeAnnotation(removeAnnotation(base, 0), 0)).not.toHaveProperty('annotations');
   });
 
   it('clips user text', () => {
@@ -286,5 +352,195 @@ describe('shelf helpers', () => {
     expect(result[2]).toEqual({ host: 'git.example.org', url: 'http://git.example.org/', title: 'git.example.org' });
     expect(suggestFromHistory(items, sites, 1)).toHaveLength(1);
     expect(suggestFromHistory([], sites)).toEqual([]);
+  });
+});
+
+describe('editing links on the shelf', () => {
+  const tab = (id: string, url: string, note?: string): StashedTab => ({ id, url, title: id, savedAt: 1, ...(note ? { note } : {}) });
+
+  it('changes address and name of one stashed tab and keeps the rest', () => {
+    const list = [tab('a', 'https://a.com/', 'why'), tab('b', 'https://b.com/')];
+    const next = editStashedTab(list, 'a', { url: 'https://c.com/', title: 'C' });
+    expect(next[0]).toEqual({ id: 'a', url: 'https://c.com/', title: 'C', savedAt: 1, note: 'why' });
+    expect(next[1]).toBe(list[1]);
+  });
+
+  it('knows when another stashed tab already has the address', () => {
+    const list = [tab('a', 'https://a.com/'), tab('b', 'https://b.com/')];
+    expect(urlTaken(list, 'a', 'https://b.com/')).toBe(true);
+    expect(urlTaken(list, 'a', 'https://a.com/')).toBe(false);
+  });
+
+  it('edits a group tab by position, even when the same address is in the group twice', () => {
+    const group: StashedGroup = {
+      id: 'g', title: 'G', color: 'red', savedAt: 1,
+      tabs: [{ url: 'https://x.com/', title: 'X' }, { url: 'https://x.com/', title: 'X' }],
+    };
+    const next = editGroupTab(group, 1, { url: 'https://y.com/', title: 'Y' });
+    expect(next.tabs.map((t) => t.title)).toEqual(['X', 'Y']);
+    expect(editGroupTab(group, 5, { url: 'https://y.com/', title: 'Y' })).toBe(group);
+  });
+});
+
+describe('searching the shelf', () => {
+  const stashed = (id: string, title: string, url: string, annotations?: StashedTab['annotations']): StashedTab => ({
+    id, title, url, savedAt: 1, ...(annotations ? { annotations } : {}),
+  });
+
+  it('matches case-insensitively and needs every term somewhere', () => {
+    expect(matchesQuery(['GitHub Pages', 'https://example.com'], 'github')).toBe(true);
+    expect(matchesQuery(['GitHub Pages', 'https://example.com'], 'PAGES github')).toBe(true);
+    expect(matchesQuery(['GitHub Pages', 'https://example.com'], 'github example')).toBe(true);
+    expect(matchesQuery(['GitHub Pages', 'https://example.com'], 'github missing')).toBe(false);
+  });
+
+  it('matches everything for an empty or blank query', () => {
+    expect(matchesQuery(['x'], '')).toBe(true);
+    expect(matchesQuery([], '   ')).toBe(true);
+  });
+
+  it('searches a tab by title, address, quotes and notes', () => {
+    const tab = stashed('a', 'Article', 'https://site.org/post', [{ quote: 'Lorem ipsum' }, { note: 'check the budget' }]);
+    expect(tabMatches(tab, 'article')).toBe(true);
+    expect(tabMatches(tab, 'site.org')).toBe(true);
+    expect(tabMatches(tab, 'LOREM')).toBe(true);
+    expect(tabMatches(tab, 'budget article')).toBe(true);
+    expect(tabMatches(tab, 'nothing')).toBe(false);
+    expect(tabMatches(stashed('b', 'Plain', 'https://x.com/'), '')).toBe(true);
+  });
+
+  it('does not find a tab by a quote that is no longer kept', () => {
+    const tab = stashed('a', 'Article', 'https://site.org/post');
+    expect(tabMatches(tab, 'lorem')).toBe(false);
+  });
+
+  it('searches a group by its title and by the titles and addresses of its tabs', () => {
+    const group: StashedGroup = {
+      id: 'g', title: 'Research', color: 'blue', savedAt: 1,
+      tabs: [{ url: 'https://docs.example.com/guide', title: 'Setup guide' }],
+    };
+    expect(groupMatches(group, 'research')).toBe(true);
+    expect(groupMatches(group, 'setup docs')).toBe(true);
+    expect(groupMatches(group, 'research unrelated')).toBe(false);
+    expect(groupMatches(group, '')).toBe(true);
+  });
+
+  it('finds a group by an address written without its tracking parameters', () => {
+    const group: StashedGroup = {
+      id: 'g', title: 'News', color: 'red', savedAt: 1,
+      tabs: [{ url: 'https://news.example.com/story?utm_source=mail&id=7&fbclid=abc', title: 'Story' }],
+    };
+    expect(groupMatches(group, 'news.example.com/story?id=7')).toBe(true);
+    expect(groupMatches(group, 'id=7')).toBe(true);
+  });
+
+  describe('visibleGroupTabs and highlightParts', () => {
+    const work: StashedGroup = {
+      id: 'w', title: 'Work', color: 'blue', savedAt: 1,
+      tabs: [
+        { url: 'https://a.example.com/', title: 'First' },
+        { url: 'https://b.example.com/plan', title: 'Second' },
+        { url: 'https://c.example.com/x?utm_source=mail&id=7', title: 'Third' },
+      ],
+    };
+
+    it('shows every tab for a blank query, in their order', () => {
+      expect(visibleGroupTabs(work, '')).toEqual(work.tabs);
+      expect(visibleGroupTabs(work, '   ')).toEqual(work.tabs);
+    });
+
+    it('keeps every tab when the query matches the group title', () => {
+      expect(visibleGroupTabs(work, 'work')).toEqual(work.tabs);
+    });
+
+    it('keeps only the tab a query finds', () => {
+      expect(visibleGroupTabs(work, 'first')).toEqual([work.tabs[0]]);
+      expect(visibleGroupTabs(work, 'plan')).toEqual([work.tabs[1]]);
+    });
+
+    it('keeps the tab found by a mix of group and tab words', () => {
+      expect(visibleGroupTabs(work, 'work first')).toEqual([work.tabs[0]]);
+      expect(visibleGroupTabs(work, 'work second')).toEqual([work.tabs[1]]);
+    });
+
+    it('finds a tab by an address written without its tracking parameters', () => {
+      expect(visibleGroupTabs(work, 'c.example.com/x?id=7')).toEqual([work.tabs[2]]);
+    });
+
+    it('finds no tab when nothing matches', () => {
+      expect(visibleGroupTabs(work, 'nothing')).toEqual([]);
+      expect(groupMatches(work, 'nothing')).toBe(false);
+    });
+
+    it('does not match a group by terms spread over different tabs', () => {
+      expect(groupMatches(work, 'first second')).toBe(false);
+    });
+
+    it('wraps every occurrence of the terms, case-insensitively', () => {
+      expect(highlightParts('Read the Docs, read again', 'read')).toEqual([
+        { text: 'Read', match: true },
+        { text: ' the Docs, ', match: false },
+        { text: 'read', match: true },
+        { text: ' again', match: false },
+      ]);
+    });
+
+    it('highlights several terms', () => {
+      expect(highlightParts('alpha beta gamma', 'gamma alpha')).toEqual([
+        { text: 'alpha', match: true },
+        { text: ' beta ', match: false },
+        { text: 'gamma', match: true },
+      ]);
+    });
+
+    it('merges overlapping and adjacent matches', () => {
+      expect(highlightParts('abcdef', 'abc bcd')).toEqual([
+        { text: 'abcd', match: true },
+        { text: 'ef', match: false },
+      ]);
+      expect(highlightParts('abcdef', 'ab cd')).toEqual([
+        { text: 'abcd', match: true },
+        { text: 'ef', match: false },
+      ]);
+    });
+
+    it('returns the whole text unhighlighted for a blank query or no match', () => {
+      expect(highlightParts('Hello', '')).toEqual([{ text: 'Hello', match: false }]);
+      expect(highlightParts('Hello', '   ')).toEqual([{ text: 'Hello', match: false }]);
+      expect(highlightParts('Hello', 'xyz')).toEqual([{ text: 'Hello', match: false }]);
+    });
+
+    it('treats regex characters in the query literally', () => {
+      expect(highlightParts('a.c abc', 'a.c')).toEqual([
+        { text: 'a.c', match: true },
+        { text: ' abc', match: false },
+      ]);
+      expect(highlightParts('f(x) fx', '(')).toEqual([
+        { text: 'f', match: false },
+        { text: '(', match: true },
+        { text: 'x) fx', match: false },
+      ]);
+    });
+  });
+});
+
+describe('groups holding a stashed page', () => {
+  const group = (id: string, urls: string[]): StashedGroup => ({
+    id, title: id, color: 'grey', savedAt: 1, tabs: urls.map((url) => ({ url, title: url })),
+  });
+
+  it('lists the groups with the same page, ignoring the fragment and tracking parameters', () => {
+    const groups = [
+      group('a', ['https://site.com/page?utm_source=x']),
+      group('b', ['https://site.com/other']),
+      group('c', ['https://www.site.com/page#top']),
+    ];
+    expect(groupsWithPage(groups, 'https://site.com/page').map((g) => g.id)).toEqual(['a', 'c']);
+  });
+
+  it('is empty when no group has the page, or only another page of the same site', () => {
+    const groups = [group('a', ['https://site.com/other'])];
+    expect(groupsWithPage(groups, 'https://site.com/page')).toEqual([]);
+    expect(groupsWithPage([], 'https://site.com/page')).toEqual([]);
   });
 });

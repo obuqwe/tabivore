@@ -10,6 +10,21 @@
     "add": "添加",
     "untitled": "未命名"
   },
+  "reorder": {
+    "up": "上移",
+    "down": "下移",
+    "left": "左移",
+    "right": "右移",
+    "moved": "$1：第 $2 位，共 $3 个",
+    "atStart": "$1：已在最前",
+    "atEnd": "$1：已在最后"
+  },
+  "confirm": {
+    "deleteTab": "从搁置区移除这个标签页？",
+    "deleteGroup": "移除分组“$1”？",
+    "deleteNote": "移除这条引文或笔记？",
+    "dontAsk": "不再询问"
+  },
   "menu": {
     "stashTab": "搁置标签页",
     "stashQuote": "带引用搁置…",
@@ -32,6 +47,11 @@
     "timeAuto": "自动（按语言）",
     "time24": "24 小时制（14:05）",
     "time12": "12 小时制（下午 2:05）",
+    "density": "搁置区中链接的大小",
+    "densityCompact": "紧凑",
+    "densityStandard": "标准",
+    "densityDetailed": "详细",
+    "densityHint": "紧凑：一行，显示网站图标和标题。标准：另外显示网站和日期。详细：另外显示几行引文和备注。",
     "swipeClose": "向后滑动关闭标签页",
     "threshold": "滑动距离：$1 px",
     "thresholdHint": "数值越小，越短的滑动就能关闭标签页。",
@@ -55,7 +75,9 @@
     "closeAfterStashHint": "可释放标签页占用的内存。默认关闭：标签页保持打开，搁置架上只会多出一条记录。",
     "shortcuts": "键盘快捷键",
     "shortcutNone": "未设置",
-    "shortcutsChange": "更改快捷键…"
+    "shortcutsChange": "更改快捷键…",
+    "confirmDelete": "从搁置区删除前询问",
+    "confirmDeleteHint": "如果勾选了“不再询问”，可以在此处重新开启。"
   },
   "backup": {
     "title": "备份",
@@ -122,6 +144,10 @@
     "add": "添加到常用网站：$1",
     "dismiss": "不再推荐 $1"
   },
+  "link": {
+    "edit": "编辑链接",
+    "exists": "此地址已在收纳架上"
+  },
   "site": {
     "new": "新建网站",
     "edit": "编辑网站",
@@ -135,7 +161,9 @@
     "empty": "从扩展菜单搁置标签页或分组后，它会连同日期保存在这里。",
     "emptyWithShortcut": "从扩展菜单搁置标签页（$1）或分组后，它会连同日期保存在这里。",
     "openNow": "当前已打开：",
-    "stashGroup": "搁置"
+    "stashGroup": "搁置",
+    "search": "搜索搁置区",
+    "noMatches": "没有找到内容。"
   },
   "group": {
     "name": "分组名称",
@@ -146,13 +174,15 @@
     "title": "已搁置的标签页",
     "auto": "自动归档",
     "editNote": "编辑备注",
+    "removeAnnotation": "移除此引用或备注",
     "addNote": "添加备注",
     "remove": "从搁置区移除",
     "collapse": "收起",
     "expand": "显示全部",
     "quote": "引用",
     "note": "备注",
-    "counter": "$1 / $2 · $3 保存"
+    "counter": "$1 / $2 · $3 保存",
+    "inGroup": "也在：$1"
   },
   "bookmarks": {
     "title": "书签",

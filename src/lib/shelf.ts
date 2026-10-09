@@ -9,15 +9,21 @@ export interface Site {
   url: string;
 }
 
+/** One thing kept from a page: a quote with the note written to it, or a note on its own. */
+export interface Annotation {
+  /** Text selected on the page when it was stashed. */
+  quote?: string;
+  /** The user's own words: why this was saved. */
+  note?: string;
+}
+
 export interface StashedTab {
   id: string;
   url: string;
   title: string;
   savedAt: number;
-  /** The user's own words: why this was saved. */
-  note?: string;
-  /** Text selected on the page when it was stashed. */
-  quote?: string;
+  /** What the user kept from this page, oldest first: text selected on it and/or their own words. */
+  annotations?: Annotation[];
   /** Put on the shelf by auto-archive rather than by the user. */
   source?: 'auto';
 }
@@ -102,16 +108,66 @@ export function moveItem<T>(list: T[], from: number, to: number): T[] {
   return next;
 }
 
+/** The most annotations kept per page; past it the oldest go. */
+export const MAX_ANNOTATIONS = 50;
+
+/** Trim and cap an annotation's texts; undefined when nothing is left of it. */
+export function cleanAnnotation(raw: { quote?: unknown; note?: unknown }): Annotation | undefined {
+  const quote = clip(typeof raw.quote === 'string' ? raw.quote : undefined, QUOTE_MAX);
+  const note = clip(typeof raw.note === 'string' ? raw.note : undefined, NOTE_MAX);
+  return quote || note ? { ...(quote ? { quote } : {}), ...(note ? { note } : {}) } : undefined;
+}
+
+/**
+ * Add one annotation after the ones a page already has. The same quote again is not kept twice:
+ * it only gains the note if it had none. The same note on its own, again, is likewise ignored.
+ */
+export function addAnnotation(list: Annotation[] = [], added: Annotation): Annotation[] {
+  const same = list.findIndex((a) => (added.quote ? a.quote === added.quote : !a.quote && a.note === added.note));
+  if (same >= 0) {
+    const old = list[same]!;
+    if (!added.note || old.note === added.note) return list;
+    if (!old.note) return list.map((a, i) => (i === same ? { ...a, note: added.note } : a));
+  }
+  return [...list, added].slice(-MAX_ANNOTATIONS);
+}
+
 /**
  * Newest first; stashing a URL that is already on the shelf moves it to the top.
- * A note or quote it already had is kept unless the new one brings its own.
+ * What it already had is kept, and new annotations are added after it.
  */
 export function addStashedTab(list: StashedTab[], tab: StashedTab): StashedTab[] {
   const previous = list.find((t) => t.url === tab.url);
-  const note = tab.note ?? previous?.note;
-  const quote = tab.quote ?? previous?.quote;
-  const merged: StashedTab = { ...tab, ...(note ? { note } : {}), ...(quote ? { quote } : {}) };
+  const annotations = (tab.annotations ?? []).reduce(addAnnotation, previous?.annotations ?? []);
+  const { annotations: _own, ...rest } = tab;
+  const merged: StashedTab = { ...rest, ...(annotations.length ? { annotations } : {}) };
   return [merged, ...list.filter((t) => t.url !== tab.url)];
+}
+
+/** Set (or, empty, remove) the note of one annotation; an annotation left with nothing is dropped. */
+export function setAnnotationNote(tab: StashedTab, index: number, note: string | undefined): StashedTab {
+  const kept = clip(note, NOTE_MAX);
+  const annotations = (tab.annotations ?? []).flatMap((a, i) => {
+    if (i !== index) return [a];
+    const { note: _old, ...rest } = a;
+    const next: Annotation = kept ? { ...rest, note: kept } : rest;
+    return next.quote || next.note ? [next] : [];
+  });
+  const { annotations: _gone, ...rest } = tab;
+  return annotations.length ? { ...rest, annotations } : rest;
+}
+
+/** Add a note that goes with no quote. */
+export function addNote(tab: StashedTab, note: string | undefined): StashedTab {
+  const kept = clip(note, NOTE_MAX);
+  return kept ? { ...tab, annotations: [...(tab.annotations ?? []), { note: kept }].slice(-MAX_ANNOTATIONS) } : tab;
+}
+
+/** Drop one annotation. */
+export function removeAnnotation(tab: StashedTab, index: number): StashedTab {
+  const annotations = (tab.annotations ?? []).filter((_, i) => i !== index);
+  const { annotations: _gone, ...rest } = tab;
+  return annotations.length ? { ...rest, annotations } : rest;
 }
 
 /** Trim and cap user text; empty becomes undefined so it is not stored at all. */
@@ -130,6 +186,19 @@ export function saveGroup(list: StashedGroup[], group: StashedGroup): StashedGro
   const next = [...list];
   next[index] = group;
   return next;
+}
+
+/** Is the address already used by a stashed tab other than this one? (the shelf keeps one entry per address) */
+export const urlTaken = (list: StashedTab[], id: string, url: string): boolean => list.some((t) => t.id !== id && t.url === url);
+
+/** Change the address and name of one stashed tab; its annotations and date stay. */
+export const editStashedTab = (list: StashedTab[], id: string, link: StashedGroupTab): StashedTab[] =>
+  list.map((t) => (t.id === id ? { ...t, ...link } : t));
+
+/** Change the address and name of one tab of a group (tabs have no ids, so by position). */
+export function editGroupTab(group: StashedGroup, index: number, link: StashedGroupTab): StashedGroup {
+  if (index < 0 || index >= group.tabs.length) return group;
+  return { ...group, tabs: group.tabs.map((tab, i) => (i === index ? link : tab)) };
 }
 
 export const removeById = <T extends { id: string }>(list: T[], id: string): T[] => list.filter((item) => item.id !== id);
@@ -360,6 +429,87 @@ export function pickTabOnPage<T extends OpenTabLike>(tabs: T[], url: string, exc
     .sort((a, b) => (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0))[0];
 }
 
+/** The groups that hold a tab showing the same page as `url` (see isSamePage). */
+export const groupsWithPage = (groups: StashedGroup[], url: string): StashedGroup[] =>
+  groups.filter((g) => g.tabs.some((tab) => isSamePage(tab.url, url)));
+
+/** The address without its tracking parameters, so a page found with or without them is the same entry. */
+function withoutTracking(url: string): string {
+  try {
+    const parsed = new URL(url);
+    for (const key of [...parsed.searchParams.keys()]) if (TRACKING_PARAM.test(key)) parsed.searchParams.delete(key);
+    return parsed.href;
+  } catch {
+    return url;
+  }
+}
+
+/** Case-insensitive search: every whitespace-separated term must occur in at least one of the texts. A blank query matches all. */
+export function matchesQuery(haystack: string[], query: string): boolean {
+  const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const texts = haystack.map((text) => text.toLowerCase());
+  return terms.every((term) => texts.some((text) => text.includes(term)));
+}
+
+/** A stashed tab matches by its title, address and every quote and note kept from it. */
+export const tabMatches = (tab: StashedTab, query: string): boolean =>
+  matchesQuery(
+    [tab.title, tab.url, ...(tab.annotations ?? []).flatMap((a) => [a.quote ?? '', a.note ?? ''])],
+    query,
+  );
+
+/**
+ * The tabs of a group that a query finds, in their original order. A tab is found by its own title and
+ * address (with and without tracking parameters) or by the group's title, so a query naming the group
+ * keeps every tab. A blank query finds all tabs.
+ */
+export function visibleGroupTabs(group: StashedGroup, query: string): StashedGroupTab[] {
+  if (!query.trim()) return group.tabs;
+  return group.tabs.filter((tab) => matchesQuery([group.title, tab.title, tab.url, withoutTracking(tab.url)], query));
+}
+
+/** A group matches when at least one of its tabs is found (see visibleGroupTabs); a blank query matches every group. */
+export const groupMatches = (group: StashedGroup, query: string): boolean =>
+  !query.trim() || visibleGroupTabs(group, query).length > 0;
+
+const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * Split a text into parts for highlighting: every occurrence of a whitespace-separated query term
+ * (case-insensitive, taken literally) is a match; overlapping or adjacent ones are merged.
+ * A blank query, or no match, gives the whole text as one non-matching part.
+ */
+export function highlightParts(text: string, query: string): Array<{ text: string; match: boolean }> {
+  const terms = query.trim().split(/\s+/).filter(Boolean);
+  if (!text || terms.length === 0) return [{ text, match: false }];
+
+  const ranges: Array<[number, number]> = [];
+  for (const term of terms) {
+    for (const found of text.matchAll(new RegExp(escapeRegExp(term), 'gi'))) {
+      ranges.push([found.index, found.index + found[0].length]);
+    }
+  }
+  if (ranges.length === 0) return [{ text, match: false }];
+
+  ranges.sort((a, b) => a[0] - b[0]);
+  const merged: Array<[number, number]> = [];
+  for (const [start, end] of ranges) {
+    const last = merged.at(-1);
+    if (last && start <= last[1]) last[1] = Math.max(last[1], end);
+    else merged.push([start, end]);
+  }
+
+  const parts: Array<{ text: string; match: boolean }> = [];
+  let position = 0;
+  for (const [start, end] of merged) {
+    if (start > position) parts.push({ text: text.slice(position, start), match: false });
+    parts.push({ text: text.slice(start, end), match: true });
+    position = end;
+  }
+  if (position < text.length) parts.push({ text: text.slice(position), match: false });
+  return parts;
+}
+
 interface IdleTabLike {
   id?: number;
   url?: string;
@@ -441,4 +591,13 @@ export function suggestFromHistory(items: HistoryLike[], sites: Site[], limit = 
       url: `${new URL(best.url!).origin}/`,
       title: shortTitle(best.title ?? '', best.url!),
     }));
+}
+
+/** Moves the item `fromId` to the position the item `toId` has now (as moveItem does); the same array when either id is unknown or they are equal. */
+export function moveBefore<T extends { id: string }>(list: T[], fromId: string, toId: string): T[] {
+  if (fromId === toId) return list;
+  const from = list.findIndex((item) => item.id === fromId);
+  const to = list.findIndex((item) => item.id === toId);
+  if (from === -1 || to === -1) return list;
+  return moveItem(list, from, to);
 }

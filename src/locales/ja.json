@@ -10,6 +10,21 @@
     "add": "追加",
     "untitled": "無題"
   },
+  "reorder": {
+    "up": "上へ移動",
+    "down": "下へ移動",
+    "left": "左へ移動",
+    "right": "右へ移動",
+    "moved": "$1: $2 番目（全 $3 件）",
+    "atStart": "$1: すでに先頭です",
+    "atEnd": "$1: すでに末尾です"
+  },
+  "confirm": {
+    "deleteTab": "このタブを保留リストから削除しますか？",
+    "deleteGroup": "グループ「$1」を削除しますか？",
+    "deleteNote": "この引用またはメモを削除しますか？",
+    "dontAsk": "今後は確認しない"
+  },
   "menu": {
     "stashTab": "タブを保留",
     "stashQuote": "引用付きで保留…",
@@ -32,6 +47,11 @@
     "timeAuto": "自動（言語に合わせる）",
     "time24": "24 時間表記（14:05）",
     "time12": "12 時間表記（午後 2:05）",
+    "density": "保留リストのリンクの大きさ",
+    "densityCompact": "コンパクト",
+    "densityStandard": "標準",
+    "densityDetailed": "詳細",
+    "densityHint": "コンパクト：サイトのアイコンとタイトルを1行で表示。標準：サイトと日付も表示。詳細：引用とメモも数行表示。",
     "swipeClose": "戻るスワイプでタブを閉じる",
     "threshold": "スワイプの長さ: $1 px",
     "thresholdHint": "値を小さくすると、短いスワイプでタブが閉じます。",
@@ -55,7 +75,9 @@
     "closeAfterStashHint": "タブのメモリを解放します。既定ではオフで、タブは開いたまま棚に記録だけが追加されます。",
     "shortcuts": "キーボードショートカット",
     "shortcutNone": "未設定",
-    "shortcutsChange": "ショートカットを変更…"
+    "shortcutsChange": "ショートカットを変更…",
+    "confirmDelete": "保留リストから削除する前に確認する",
+    "confirmDeleteHint": "「今後は確認しない」をオンにした場合は、ここで再びオンにできます。"
   },
   "backup": {
     "title": "バックアップ",
@@ -122,6 +144,10 @@
     "add": "お気に入りのサイトに追加: $1",
     "dismiss": "$1 を提案しない"
   },
+  "link": {
+    "edit": "リンクを編集",
+    "exists": "このアドレスはすでに棚にあります"
+  },
   "site": {
     "new": "新しいサイト",
     "edit": "サイトを編集",
@@ -135,7 +161,9 @@
     "empty": "拡張機能のメニューからタブやグループを保留すると、日付付きでここに保存されます。",
     "emptyWithShortcut": "拡張機能のメニューからタブ（$1）やグループを保留すると、日付付きでここに保存されます。",
     "openNow": "現在開いているグループ:",
-    "stashGroup": "保留"
+    "stashGroup": "保留",
+    "search": "保留リストを検索",
+    "noMatches": "見つかりませんでした。"
   },
   "group": {
     "name": "グループ名",
@@ -146,13 +174,15 @@
     "title": "保留したタブ",
     "auto": "自動アーカイブ",
     "editNote": "メモを編集",
+    "removeAnnotation": "この引用またはメモを削除",
     "addNote": "メモを追加",
     "remove": "保留リストから削除",
     "collapse": "折りたたむ",
     "expand": "全文を表示",
     "quote": "引用",
     "note": "メモ",
-    "counter": "$1 / $2 · $3 で保存"
+    "counter": "$1 / $2 · $3 で保存",
+    "inGroup": "グループにも含まれる：$1"
   },
   "bookmarks": {
     "title": "ブックマーク",

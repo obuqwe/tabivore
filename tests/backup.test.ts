@@ -6,7 +6,7 @@ const DEFAULTS = { language: 'auto', theme: 'auto', timeFormat: 'auto', enabled:
 const data = (over: Partial<BackupData> = {}): BackupData => ({
   sites: [{ id: 's1', title: 'GitHub', url: 'https://github.com/' }],
   stashedTabs: [
-    { id: 't1', url: 'https://a.example/', title: 'A', savedAt: 2000, note: 'why', quote: 'q' },
+    { id: 't1', url: 'https://a.example/', title: 'A', savedAt: 2000, annotations: [{ quote: 'q', note: 'why' }, { quote: 'q2' }] },
     { id: 't2', url: 'https://b.example/', title: 'B', savedAt: 1000, source: 'auto' },
   ],
   stashedGroups: [{ id: 'g1', title: 'Работа', color: 'red', tabs: [{ url: 'https://w.example/', title: 'W' }], savedAt: 3000 }],
@@ -65,7 +65,7 @@ describe('backup file', () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.data.sites).toEqual([{ id: 'a', url: 'https://github.com/', title: 'https://github.com/' }]);
-    expect(result.data.stashedTabs.map((t) => [t.url, t.savedAt, t.note?.length])).toEqual([
+    expect(result.data.stashedTabs.map((t) => [t.url, t.savedAt, t.annotations?.[0]?.note?.length])).toEqual([
       ['https://ok.example/', 777, undefined],
       ['https://long.example/', 777, 5000],
     ]);
@@ -74,11 +74,30 @@ describe('backup file', () => {
     expect(result.data.dismissedSuggestions).toEqual(['a.com']);
   });
 
+  it('reads the one quote and note of a version 1 file as one annotation', () => {
+    const raw = { app: 'tabivore', version: 1, data: { stashedTabs: [{ url: 'https://a.example/', title: 'A', quote: 'q', note: 'n' }, { url: 'https://b.example/', title: 'B', quote: 'only' }] } };
+    const result = parseBackup(JSON.stringify(raw), DEFAULTS, 5);
+    expect(result.ok && result.data.stashedTabs.map((t) => t.annotations)).toEqual([[{ quote: 'q', note: 'n' }], [{ quote: 'only' }]]);
+  });
+
+  it('cleans the annotations of a version 2 file', () => {
+    const raw = { app: 'tabivore', version: 2, data: { stashedTabs: [{ url: 'https://a.example/', title: 'A', annotations: [{ quote: ' q ', note: '' }, {}, 'x', { note: 'n' }] }] } };
+    const result = parseBackup(JSON.stringify(raw), DEFAULTS, 5);
+    expect(result.ok && result.data.stashedTabs[0]!.annotations).toEqual([{ quote: 'q' }, { note: 'n' }]);
+  });
+
   it('keeps only known settings of the right type', () => {
     expect(
       cleanSettings({ language: 'de', theme: 'dark', timeFormat: '12h', enabled: 'yes', threshold: -5, excludedHosts: ['a.com', 3, ' '], evil: true, autoArchiveAfterHours: 24 }, DEFAULTS),
     ).toEqual({ theme: 'dark', timeFormat: '12h', excludedHosts: ['a.com'], autoArchiveAfterHours: 24 });
     expect(cleanSettings('x', DEFAULTS)).toEqual({});
+  });
+
+  it('keeps the shelf size only when it is one of the three', () => {
+    const withDensity = { shelfDensity: 'standard' };
+    expect(cleanSettings({ shelfDensity: 'detailed' }, withDensity)).toEqual({ shelfDensity: 'detailed' });
+    expect(cleanSettings({ shelfDensity: 'huge' }, withDensity)).toEqual({});
+    expect(cleanSettings({ shelfDensity: 2 }, withDensity)).toEqual({});
   });
 
   it('counts what it holds', () => {

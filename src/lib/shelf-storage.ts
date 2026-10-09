@@ -5,7 +5,15 @@ import { STORAGE_SOFT_LIMIT, loadSettings } from './storage';
 import { isUntitledLabel } from './t';
 
 export const sitesItem = storage.defineItem<Site[]>('local:sites', { fallback: [], version: 1 });
-export const stashedTabsItem = storage.defineItem<StashedTab[]>('local:stashedTabs', { fallback: [], version: 1 });
+export const stashedTabsItem = storage.defineItem<StashedTab[]>('local:stashedTabs', {
+  fallback: [],
+  version: 2,
+  migrations: {
+    // v1 had one quote and one note per tab; they become one annotation, the pair they were.
+    2: (tabs: Array<StashedTab & { quote?: string; note?: string }>): StashedTab[] =>
+      tabs.map(({ quote, note, ...tab }) => (quote || note ? { ...tab, annotations: [{ ...(quote ? { quote } : {}), ...(note ? { note } : {}) }] } : tab)),
+  },
+});
 export const stashedGroupsItem = storage.defineItem<StashedGroup[]>('local:stashedGroups', {
   fallback: [],
   version: 2,

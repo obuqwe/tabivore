@@ -94,7 +94,10 @@
   .find { display: flex; align-items: center; gap: 8px; padding: 2px 10px; margin-bottom: 8px; color: var(--muted); }
   .find input { border: 0; background: transparent; padding: 6px 0; }
   .find input:focus-visible { outline: none; }
-  .find:focus-within { border-color: var(--accent); }
+  .find:focus-within { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: 1px; }
+  @media (forced-colors: active) {
+    .find:focus-within { outline-color: Highlight; }
+  }
   .tree { padding: 6px; }
   .block { display: block; }
 </style>

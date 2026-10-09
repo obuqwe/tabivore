@@ -4,15 +4,13 @@ import type { BackgroundMessage, CommandResult } from './messages';
 import { closeDelayAfterStash } from './motion';
 import {
   addStashedTab,
-  clip,
+  cleanAnnotation,
   describeSaveError,
   isGroupColor,
   isStashableUrl,
   linkTitle,
   newId,
-  NOTE_MAX,
   pickIdleTabs,
-  QUOTE_MAX,
   saveGroup,
   type StashedGroup,
 } from './shelf';
@@ -89,16 +87,14 @@ export function stashTab(tabId?: number, extras: StashExtras = {}): Promise<Comm
     const tab = tabId === undefined ? await activeTab() : await chrome.tabs.get(tabId).catch(() => undefined);
     if (tab?.id === undefined || !isStashableUrl(tab.url)) return fail(t('err.cantStashTab'));
 
-    const note = clip(extras.note, NOTE_MAX);
-    const quote = clip(extras.quote, QUOTE_MAX);
+    const annotation = cleanAnnotation(extras);
     await updateItem(stashedTabsItem, (list) =>
       addStashedTab(list, {
         id: newId(),
         url: tab.url!,
         title: tab.title || tab.url!,
         savedAt: Date.now(),
-        ...(note ? { note } : {}),
-        ...(quote ? { quote } : {}),
+        ...(annotation ? { annotations: [annotation] } : {}),
       }),
     );
     const confirmed = await confirmOnPage(tab.id);

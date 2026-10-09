@@ -10,6 +10,21 @@
     "add": "Ajouter",
     "untitled": "Sans titre"
   },
+  "reorder": {
+    "up": "Monter",
+    "down": "Descendre",
+    "left": "Déplacer à gauche",
+    "right": "Déplacer à droite",
+    "moved": "$1 : position $2 sur $3",
+    "atStart": "$1 : déjà en premier",
+    "atEnd": "$1 : déjà en dernier"
+  },
+  "confirm": {
+    "deleteTab": "Retirer cet onglet de l’étagère ?",
+    "deleteGroup": "Retirer le groupe « $1 » ?",
+    "deleteNote": "Retirer cette citation ou note ?",
+    "dontAsk": "Ne plus demander"
+  },
   "menu": {
     "stashTab": "Mettre l’onglet de côté",
     "stashQuote": "Mettre de côté avec une citation…",
@@ -32,6 +47,11 @@
     "timeAuto": "Automatique (selon la langue)",
     "time24": "24 heures (14:05)",
     "time12": "12 heures (2:05 PM)",
+    "density": "Taille des liens sur l’étagère",
+    "densityCompact": "Compacte",
+    "densityStandard": "Standard",
+    "densityDetailed": "Détaillée",
+    "densityHint": "Compacte : une ligne avec l’icône du site et le titre. Standard : aussi le site et la date. Détaillée : aussi quelques lignes de citations et de notes.",
     "swipeClose": "Fermer l’onglet par un balayage arrière",
     "threshold": "Longueur du balayage : $1 px",
     "thresholdHint": "Plus la valeur est basse, plus un balayage court suffit pour fermer l’onglet.",
@@ -55,7 +75,9 @@
     "closeAfterStashHint": "Libère la mémoire de l’onglet. Désactivé par défaut : l’onglet reste ouvert et une entrée apparaît sur l’étagère.",
     "shortcuts": "Raccourcis clavier",
     "shortcutNone": "non défini",
-    "shortcutsChange": "Modifier les raccourcis…"
+    "shortcutsChange": "Modifier les raccourcis…",
+    "confirmDelete": "Demander avant de retirer de l’étagère",
+    "confirmDeleteHint": "Réactivez-la ici si vous avez coché « Ne plus demander »."
   },
   "backup": {
     "title": "Sauvegarde",
@@ -122,6 +144,10 @@
     "add": "Ajouter aux sites favoris : $1",
     "dismiss": "Ne plus suggérer $1"
   },
+  "link": {
+    "edit": "Modifier le lien",
+    "exists": "Cette adresse est déjà sur l'étagère"
+  },
   "site": {
     "new": "Nouveau site",
     "edit": "Modifier le site",
@@ -135,7 +161,9 @@
     "empty": "Mettez de côté un onglet ou un groupe depuis le menu de l’extension : il sera conservé ici avec sa date.",
     "emptyWithShortcut": "Mettez de côté un onglet ($1) ou un groupe depuis le menu de l’extension : il sera conservé ici avec sa date.",
     "openNow": "Ouvert maintenant :",
-    "stashGroup": "Mettre de côté"
+    "stashGroup": "Mettre de côté",
+    "search": "Rechercher sur l’étagère",
+    "noMatches": "Rien trouvé."
   },
   "group": {
     "name": "Nom du groupe",
@@ -146,13 +174,15 @@
     "title": "Onglets mis de côté",
     "auto": "archivage auto",
     "editNote": "Modifier la note",
+    "removeAnnotation": "Retirer cette citation ou note",
     "addNote": "Ajouter une note",
     "remove": "Retirer de l’étagère",
     "collapse": "Réduire",
     "expand": "Tout afficher",
     "quote": "citation",
     "note": "note",
-    "counter": "$1 / $2 · $3 pour enregistrer"
+    "counter": "$1 / $2 · $3 pour enregistrer",
+    "inGroup": "Aussi dans : $1"
   },
   "bookmarks": {
     "title": "Favoris",

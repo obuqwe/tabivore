@@ -10,6 +10,21 @@
     "add": "Añadir",
     "untitled": "Sin título"
   },
+  "reorder": {
+    "up": "Subir",
+    "down": "Bajar",
+    "left": "Mover a la izquierda",
+    "right": "Mover a la derecha",
+    "moved": "$1: posición $2 de $3",
+    "atStart": "$1: ya es el primero",
+    "atEnd": "$1: ya es el último"
+  },
+  "confirm": {
+    "deleteTab": "¿Quitar esta pestaña del estante?",
+    "deleteGroup": "¿Quitar el grupo «$1»?",
+    "deleteNote": "¿Quitar esta cita o nota?",
+    "dontAsk": "No volver a preguntar"
+  },
   "menu": {
     "stashTab": "Apartar pestaña",
     "stashQuote": "Apartar con cita…",
@@ -32,6 +47,11 @@
     "timeAuto": "Automático (según el idioma)",
     "time24": "24 horas (14:05)",
     "time12": "12 horas (2:05 p. m.)",
+    "density": "Tamaño de los enlaces en el estante",
+    "densityCompact": "Compacto",
+    "densityStandard": "Estándar",
+    "densityDetailed": "Detallado",
+    "densityHint": "Compacto: una línea con el icono del sitio y el título. Estándar: también el sitio y la fecha. Detallado: también unas líneas de citas y notas.",
     "swipeClose": "Cerrar la pestaña con un deslizamiento hacia atrás",
     "threshold": "Longitud del deslizamiento: $1 px",
     "thresholdHint": "Un valor menor cierra la pestaña con un deslizamiento más corto.",
@@ -55,7 +75,9 @@
     "closeAfterStashHint": "Libera la memoria de la pestaña. Desactivado por defecto: la pestaña sigue abierta y solo queda una entrada en el estante.",
     "shortcuts": "Atajos de teclado",
     "shortcutNone": "sin asignar",
-    "shortcutsChange": "Cambiar atajos…"
+    "shortcutsChange": "Cambiar atajos…",
+    "confirmDelete": "Preguntar antes de quitar del estante",
+    "confirmDeleteHint": "Vuelva a activarlo aquí si marcó «No volver a preguntar»."
   },
   "backup": {
     "title": "Copia de seguridad",
@@ -122,6 +144,10 @@
     "add": "Añadir a sitios favoritos: $1",
     "dismiss": "No sugerir $1"
   },
+  "link": {
+    "edit": "Editar enlace",
+    "exists": "Esta dirección ya está en el estante"
+  },
   "site": {
     "new": "Nuevo sitio",
     "edit": "Editar sitio",
@@ -135,7 +161,9 @@
     "empty": "Aparta una pestaña o un grupo desde el menú de la extensión y se guardará aquí con su fecha.",
     "emptyWithShortcut": "Aparta una pestaña ($1) o un grupo desde el menú de la extensión y se guardará aquí con su fecha.",
     "openNow": "Abierto ahora:",
-    "stashGroup": "Apartar"
+    "stashGroup": "Apartar",
+    "search": "Buscar en el estante",
+    "noMatches": "No se encontró nada."
   },
   "group": {
     "name": "Nombre del grupo",
@@ -146,13 +174,15 @@
     "title": "Pestañas apartadas",
     "auto": "archivo automático",
     "editNote": "Editar nota",
+    "removeAnnotation": "Quitar esta cita o nota",
     "addNote": "Añadir una nota",
     "remove": "Quitar del estante",
     "collapse": "Contraer",
     "expand": "Mostrar completo",
     "quote": "cita",
     "note": "nota",
-    "counter": "$1 / $2 · $3 para guardar"
+    "counter": "$1 / $2 · $3 para guardar",
+    "inGroup": "También en: $1"
   },
   "bookmarks": {
     "title": "Marcadores",

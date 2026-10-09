@@ -8,6 +8,7 @@
   import { FEEDBACK_URL, collectReport, downloadReport } from '@/lib/feedback';
   import { applyImport, downloadBackup, parseBackupFile, type ImportMode } from '@/lib/backup-io';
   import { DEFAULT_SETTINGS, STORAGE_SOFT_LIMIT, loadSettings, updateSettings, type Settings } from '@/lib/storage';
+  import { cleanDensity } from '@/lib/density';
 
   let settings = $state<Settings>({ ...DEFAULT_SETTINGS });
   let hostsText = $state('');
@@ -17,6 +18,7 @@
 
   onMount(async () => {
     settings = await loadSettings();
+    settings.shelfDensity = cleanDensity(settings.shelfDensity);
     hostsText = settings.excludedHosts.join('\n');
     used = await chrome.storage.local.getBytesInUse();
     void refreshReport();
@@ -173,6 +175,18 @@
 
       <div class="field">
         <label class="switch">
+          <input
+            type="checkbox"
+            bind:checked={settings.confirmDelete}
+            onchange={() => updateSettings({ confirmDelete: settings.confirmDelete })}
+          />
+          <span>{t('options.confirmDelete')}</span>
+        </label>
+        <small>{t('options.confirmDeleteHint')}</small>
+      </div>
+
+      <div class="field">
+        <label class="switch">
           <input type="checkbox" bind:checked={settings.autoArchive} onchange={saveArchive} />
           <span>{t('options.autoArchive')}</span>
         </label>
@@ -188,8 +202,8 @@
       </div>
 
       <div class="field">
-        <span>{t('options.shortcuts')}</span>
-        <ul class="shortcuts">
+        <span id="shortcuts-label">{t('options.shortcuts')}</span>
+        <ul class="shortcuts" aria-labelledby="shortcuts-label">
           {#each shortcuts as command (command.name)}
             <li>
               <span>{command.description}</span>
@@ -233,6 +247,18 @@
           <option value="12h">{t('options.time12')}</option>
         </select>
       </label>
+
+      <div class="field">
+        <label class="row between">
+          {t('options.density')}
+          <select bind:value={settings.shelfDensity} onchange={() => updateSettings({ shelfDensity: settings.shelfDensity })}>
+            <option value="compact">{t('options.densityCompact')}</option>
+            <option value="standard">{t('options.densityStandard')}</option>
+            <option value="detailed">{t('options.densityDetailed')}</option>
+          </select>
+        </label>
+        <small>{t('options.densityHint')}</small>
+      </div>
     </section>
 
     <section class="card">
@@ -251,7 +277,7 @@
       </div>
 
       <div class="field">
-        <strong>{t('backup.title')}</strong>
+        <h3 class="sub">{t('backup.title')}</h3>
         <small>{t('backup.hint')}</small>
         <div class="row">
           <button onclick={() => void downloadBackup()}>{t('backup.export')}</button>
@@ -288,7 +314,7 @@
       {#if feedbackNote}<p class="report" role="status">{feedbackNote}</p>{/if}
       <details ontoggle={refreshReport}>
         <summary>{t('feedback.show')}</summary>
-        <textarea readonly rows="12" value={report_text}></textarea>
+        <textarea readonly rows="12" value={report_text} aria-label={t('feedback.show')}></textarea>
       </details>
       <div class="row between">
         <span>{t('feedback.errors', errorCount)}</span>
@@ -297,3 +323,8 @@
     </section>
   {/if}
 </main>
+
+<style>
+  /* A sub-heading inside a section: it keeps the look of the old bold label. */
+  .sub { margin: 0; font-size: inherit; font-weight: 700; }
+</style>

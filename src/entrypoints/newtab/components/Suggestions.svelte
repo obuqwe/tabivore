@@ -55,5 +55,9 @@
   .pick :global(svg) { color: var(--muted); flex: none; }
   .pick:hover :global(svg) { color: var(--accent); }
   .dismiss { margin-right: 4px; padding: 2px; opacity: 0; }
-  .chip:hover .dismiss, .dismiss:focus-visible { opacity: 1; }
+  .chip:hover .dismiss, .chip:focus-within .dismiss, .dismiss:focus-visible { opacity: 1; }
+  /* Touch screens have no hover, so the dismiss button would otherwise stay invisible. */
+  @media (hover: none) {
+    .dismiss { opacity: 1; }
+  }
 </style>

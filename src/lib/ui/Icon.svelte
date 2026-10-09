@@ -1,5 +1,5 @@
 <script lang="ts">
-  type Name = 'search' | 'plus' | 'x' | 'pencil' | 'chevron-down' | 'chevron-right' | 'folder' | 'archive' | 'bookmarks' | 'pin' | 'settings';
+  type Name = 'search' | 'plus' | 'x' | 'pencil' | 'chevron-down' | 'chevron-right' | 'folder' | 'archive' | 'bookmarks' | 'pin' | 'settings' | 'link';
 
   let { name, size = 16 }: { name: Name; size?: number } = $props();
 
@@ -7,6 +7,7 @@
     search: 'M11 3a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM21 21l-4.3-4.3',
     plus: 'M5 12h14M12 5v14',
     x: 'M18 6 6 18M6 6l12 12',
+    link: 'M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71',
     pencil: 'M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z',
     'chevron-down': 'm6 9 6 6 6-6',
     'chevron-right': 'm9 18 6-6-6-6',

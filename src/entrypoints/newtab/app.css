@@ -11,10 +11,14 @@
   --border-strong: light-dark(rgba(0, 0, 0, 0.22), rgba(255, 255, 255, 0.28));
   --text: light-dark(#1d1d1f, #f5f5f7);
   --secondary: light-dark(#5f5f65, #b4b4ba);
-  --muted: light-dark(#8a8a8f, #8d8d93);
+  /* 4.5:1 or more on every surface (page, card, soft, hover), in both themes */
+  --muted: light-dark(#606066, #9a9aa0);
   --hover: light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.07));
   --accent: light-dark(#0a74ff, #4d9bff);
   --danger: light-dark(#d63e34, #ff6a5e);
+  /* Filled buttons: text and fill pass 4.5:1 together in both themes (white on the dark-theme accent does not). */
+  --accent-solid: light-dark(#0062e0, #4d9bff);
+  --on-solid: light-dark(#ffffff, #0b0b0d);
   --av0-bg: light-dark(#fceaea, #791f1f); --av0-fg: light-dark(#791f1f, #f7c1c1);
   --av1-bg: light-dark(#f1efe8, #444441); --av1-fg: light-dark(#2c2c2a, #d3d1c7);
   --av2-bg: light-dark(#e6f1fb, #0c447c); --av2-fg: light-dark(#0c447c, #b5d4f4);
@@ -51,6 +55,7 @@ input {
   border: 1px solid var(--border-strong); border-radius: 8px; padding: 7px 10px; width: 100%;
 }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+::placeholder { color: var(--muted); opacity: 1; }
 
 .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; }
 .muted { color: var(--muted); font-size: 12px; font-weight: 400; }
@@ -78,3 +83,38 @@ input {
 
 .cols { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 28px; align-items: start; }
 @media (max-width: 860px) { .cols { grid-template-columns: minmax(0, 1fr); } }
+
+/* Motion: near-zero rather than none, so animationend/transitionend still fire for the code that waits on them. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Forced colors (Windows high contrast): backgrounds and shadows are dropped, so borders and focus must be drawn by system colors. */
+@media (forced-colors: active) {
+  .card, button, input, .chip, .row:focus-visible {
+    border: 1px solid CanvasText;
+  }
+  :focus-visible { outline: 2px solid Highlight; outline-offset: 1px; }
+  button:disabled { color: GrayText; border-color: GrayText; }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --border: light-dark(rgba(0, 0, 0, 0.4), rgba(255, 255, 255, 0.5));
+    --border-strong: light-dark(rgba(0, 0, 0, 0.6), rgba(255, 255, 255, 0.65));
+    --secondary: light-dark(#3d3d42, #d6d6dc);
+    --muted: light-dark(#4a4a50, #c4c4ca);
+  }
+}
+
+/* Text for screen readers only (the page heading). */
+.sr-only {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}

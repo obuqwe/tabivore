@@ -1,15 +1,22 @@
 <script lang="ts">
   import { t } from '@/lib/t';
   import { stashedGroupsItem, stashedTabsItem } from '@/lib/shelf-storage';
+  import { groupMatches, tabMatches } from '@/lib/shelf';
   import { stored } from '@/lib/stored.svelte';
+  import { cleanDensity } from '@/lib/density';
+  import { useSetting } from '@/lib/settings.svelte';
   import Icon from '@/lib/ui/Icon.svelte';
+  import ConfirmHost from './ConfirmHost.svelte';
   import GroupCard from './GroupCard.svelte';
   import OpenGroups from './OpenGroups.svelte';
   import StashedTabs from './StashedTabs.svelte';
 
   const groups = stored(stashedGroupsItem, []);
   const tabs = stored(stashedTabsItem, []);
+  const densitySetting = useSetting('shelfDensity');
+  const density = $derived(cleanDensity(densitySetting.value));
 
+  let query = $state('');
   let message = $state('');
   let shortcut = $state('');
   let timer: ReturnType<typeof setTimeout>;
@@ -28,30 +35,64 @@
   });
 
   const isEmpty = $derived(groups.ready && tabs.ready && groups.value.length === 0 && tabs.value.length === 0);
+  const hasItems = $derived(groups.value.length > 0 || tabs.value.length > 0);
+  const searching = $derived(query.trim() !== '');
+  const shownGroups = $derived(groups.value.filter((group) => groupMatches(group, query)));
+  const shownTabs = $derived(tabs.value.filter((tab) => tabMatches(tab, query)));
+  const noMatches = $derived(searching && hasItems && shownGroups.length === 0 && shownTabs.length === 0);
 </script>
 
-<section aria-labelledby="shelf-title">
+<section aria-labelledby="shelf-title" data-density={density}>
   <h2 id="shelf-title"><Icon name="archive" size={15} />{t('shelf.title')}</h2>
+
+  {#if hasItems}
+    <div class="card shelf-find">
+      <Icon name="search" size={14} />
+      <input
+        type="text"
+        bind:value={query}
+        placeholder={t('shelf.search')}
+        aria-label={t('shelf.search')}
+        autocomplete="off"
+        onkeydown={(e) => {
+          if (e.key === 'Escape') query = '';
+        }}
+      />
+    </div>
+  {/if}
 
   <OpenGroups onerror={showError} />
 
   {#if message}<p class="error" role="alert">{message}</p>{/if}
 
-  <div class="groups">
-    {#each groups.value as group (group.id)}
-      <GroupCard {group} onerror={showError} />
+  <ul class="groups">
+    {#each shownGroups as group (group.id)}
+      <li>
+        <GroupCard {group} {query} onerror={showError} />
+      </li>
     {/each}
-  </div>
+  </ul>
 
-  <StashedTabs />
+  <StashedTabs query={query} />
+
+  {#if noMatches}
+    <p class="empty">{t('shelf.noMatches')}</p>
+  {/if}
 
   {#if isEmpty}
     <p class="empty">{shortcut ? t('shelf.emptyWithShortcut', shortcut) : t('shelf.empty')}</p>
   {/if}
+
+  <ConfirmHost />
 </section>
 
 <style>
-  .groups { display: grid; gap: 8px; margin-bottom: 12px; }
+  .groups { display: grid; gap: 8px; margin: 0 0 12px; padding: 0; list-style: none; }
   .groups:empty { margin: 0; }
   .error { margin: 0 0 8px; color: var(--danger); }
+  .shelf-find { display: flex; align-items: center; gap: 8px; padding: 2px 10px; margin-bottom: 8px; color: var(--muted); }
+  .shelf-find input { border: 0; background: transparent; padding: 6px 0; }
+  /* The field has no outline of its own; the box around it shows where the keyboard focus is. */
+  .shelf-find input:focus-visible { outline: none; }
+  .shelf-find:focus-within { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: 2px; }
 </style>

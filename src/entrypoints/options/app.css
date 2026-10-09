@@ -6,7 +6,8 @@
   --bg: light-dark(#fdf6e4, #141f18);
   --card: light-dark(#fffcf4, #1c2c21);
   --fg: light-dark(#21382a, #f6ecd2);
-  --muted: light-dark(#6a7a6d, #a3b2a2);
+  /* 4.5:1 or more on the page and on the card, in both themes */
+  --muted: light-dark(#5f6e61, #a3b2a2);
   --line: light-dark(#eadfc4, #2e4535);
   --accent: light-dark(#b8672f, #dc8e58);
   --pine: #25412d;
@@ -94,3 +95,31 @@ details textarea { margin-top: 8px; width: 100%; }
 summary { cursor: pointer; color: var(--muted); font-size: 13px; }
 button:disabled { opacity: 0.5; cursor: default; }
 button:disabled:hover { border-color: var(--line); }
+::placeholder { color: var(--muted); opacity: 1; }
+
+/* Motion: near-zero rather than none, so animationend/transitionend still fire for the code that waits on them. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Forced colors (Windows high contrast): backgrounds and shadows are dropped, so borders and focus must be drawn by system colors. */
+@media (forced-colors: active) {
+  .card, button, input, textarea, select, .panel, kbd {
+    border: 1px solid CanvasText;
+  }
+  :focus-visible { outline: 2px solid Highlight; outline-offset: 2px; }
+  button:disabled { color: GrayText; border-color: GrayText; }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --line: light-dark(#8a9a8c, #6f8673);
+    --muted: light-dark(#434f45, #c4d0c2);
+  }
+}

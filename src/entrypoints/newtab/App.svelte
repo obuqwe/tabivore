@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t } from '@/lib/t';
   import Icon from '@/lib/ui/Icon.svelte';
+  import LiveRegion from '@/lib/ui/LiveRegion.svelte';
   import Bookmarks from './components/Bookmarks.svelte';
   import Search from './components/Search.svelte';
   import Shelf from './components/Shelf.svelte';
@@ -11,7 +12,10 @@
   <Icon name="settings" size={18} />
 </button>
 
+<LiveRegion />
+
 <main>
+  <h1 class="sr-only">{t('newtab.title')}</h1>
   <Search />
   <Sites />
   <div class="cols">
