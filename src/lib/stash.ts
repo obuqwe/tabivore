@@ -94,6 +94,7 @@ export function stashTab(tabId?: number, extras: StashExtras = {}, closeTab?: bo
   return serialReported(async () => {
     const tab = tabId === undefined ? await activeTab() : await chrome.tabs.get(tabId).catch(() => undefined);
     if (tab?.id === undefined || !isStashableUrl(tab.url)) return fail(t('err.cantStashTab'));
+    if (tab.incognito) return fail(t('err.incognito'));
 
     const annotation = cleanAnnotation(extras);
     await updateItem(stashedTabsItem, (list) =>
@@ -124,8 +125,9 @@ async function confirmOnPage(tabId: number): Promise<boolean> {
 }
 
 /** Save a link to the shelf without opening it. */
-export function stashLink(url: string, title?: string): Promise<CommandResult> {
+export function stashLink(url: string, title?: string, fromIncognito = false): Promise<CommandResult> {
   return serialReported(async () => {
+    if (fromIncognito) return fail(t('err.incognito'));
     if (!isStashableUrl(url)) return fail(t('err.cantStashLink'));
     await updateItem(stashedTabsItem, (list) =>
       addStashedTab(list, { id: newId(), url, title: linkTitle(title, url), savedAt: Date.now() }),
@@ -142,7 +144,9 @@ export function stashGroup(groupId?: number, closeTab?: boolean): Promise<Comman
 
     const group = await chrome.tabGroups.get(id).catch(() => undefined);
     if (!group) return fail(t('err.groupClosed'));
-    const tabs = (await chrome.tabs.query({ groupId: id })).filter((tab) => isStashableUrl(tab.url));
+    const inGroup = await chrome.tabs.query({ groupId: id });
+    if (inGroup.some((tab) => tab.incognito)) return fail(t('err.incognito'));
+    const tabs = inGroup.filter((tab) => isStashableUrl(tab.url));
     if (tabs.length === 0) return fail(t('err.noStashableInGroup'));
 
     // A group restored from the shelf updates its own card instead of adding a duplicate.
@@ -210,7 +214,9 @@ export function archiveIdleTabs(now: number = Date.now()): Promise<number> {
   return serial(async () => {
     const settings = await loadSettings();
     if (!settings.autoArchive) return 0;
-    const idle = pickIdleTabs(await chrome.tabs.query({}), now, settings.autoArchiveAfterHours * 3_600_000);
+    // Private tabs never reach the shared shelf, whatever the setting.
+    const open = (await chrome.tabs.query({})).filter((tab) => !tab.incognito);
+    const idle = pickIdleTabs(open, now, settings.autoArchiveAfterHours * 3_600_000);
     if (idle.length === 0) return 0;
 
     try {

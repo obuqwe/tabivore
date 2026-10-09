@@ -26,7 +26,8 @@
     "stashQuote": "Mettre de côté avec une citation…",
     "stashLink": "Mettre le lien de côté",
     "stashTabKeep": "Mettre de côté sans fermer l’onglet",
-    "stashTabClose": "Mettre de côté et fermer l’onglet"
+    "stashTabClose": "Mettre de côté et fermer l’onglet",
+    "openShelf": "Ouvrir l’étagère"
   },
   "action": {
     "stash": "Mettre cet onglet de côté",
@@ -73,7 +74,9 @@
     "closeAfterStashHint": "Libère la mémoire de l’onglet. Désactivé par défaut : l’onglet reste ouvert et une entrée apparaît sur l’étagère.",
     "shortcuts": "Raccourcis clavier",
     "shortcutNone": "non défini",
-    "shortcutsChange": "Modifier les raccourcis…"
+    "shortcutsChange": "Modifier les raccourcis…",
+    "openShelf": "Ouvrir l’étagère",
+    "openShelfHint": "Ouvre directement la page de l’étagère. Pratique si vous utilisez le nouvel onglet du navigateur."
   },
   "backup": {
     "title": "Sauvegarde",
@@ -115,7 +118,8 @@
     "stashFailed": "Impossible de mettre de côté",
     "generic": "Un problème est survenu. Réessayez",
     "quota": "Espace de stockage insuffisant. Supprimez des éléments de l’étagère ou levez la limite dans les réglages",
-    "enterAddress": "Saisissez l’adresse d’un site, par exemple github.com"
+    "enterAddress": "Saisissez l’adresse d’un site, par exemple github.com",
+    "incognito": "Les onglets de navigation privée ne peuvent pas être mis de côté sur l’étagère commune"
   },
   "note": {
     "title": "Mettre de côté avec une note",
@@ -159,7 +163,10 @@
     "openNow": "Ouvert maintenant :",
     "stashGroup": "Mettre de côté",
     "search": "Rechercher sur l’étagère",
-    "noMatches": "Rien trouvé."
+    "noMatches": "Rien trouvé.",
+    "hintQuote": "Sélectionnez du texte sur une page, faites un clic droit et choisissez « Mettre de côté avec une citation… » pour garder une citation.",
+    "hintSwipe": "Un balayage vers l’arrière ferme un onglet ouvert depuis un lien.",
+    "hintOnce": "Clic droit sur l’icône de la barre d’outils : mettre de côté une fois en gardant ou en fermant l’onglet, quel que soit le réglage."
   },
   "group": {
     "name": "Nom du groupe",
@@ -236,5 +243,27 @@
   "dnd": {
     "added": "Ajouté au groupe « $1 »",
     "duplicate": "Le groupe « $1 » contient déjà cette page"
+  },
+  "swipe": {
+    "notClosable": "Cet onglet ne se ferme pas d’un balayage : elle n’a pas été ouverte depuis un lien"
+  },
+  "welcome": {
+    "title": "Bienvenue dans Tabivore",
+    "lead": "Deux petites habitudes : fermer les onglets de liens d’un balayage et mettre des onglets de côté pour plus tard.",
+    "swipeTitle": "Le balayage arrière ferme l’onglet",
+    "swipeText": "Quand un lien s’est ouvert dans un nouvel onglet, balayez vers l’arrière : l’onglet se ferme et vous revenez à la page d’où vous veniez. Les onglets que vous avez ouverts vous-même ne sont pas fermés.",
+    "stashTitle": "Mettre un onglet de côté pour plus tard",
+    "stashIcon": "Cliquez sur l’icône de la barre d’outils (modifiable dans les réglages) et l’onglet rejoint l’étagère avec sa date.",
+    "stashKey": "Raccourci pour un onglet :",
+    "groupKey": "pour un groupe d’onglets :",
+    "noKey": "Aucun raccourci n’est encore attribué. Vous pouvez en choisir un dans les réglages des raccourcis du navigateur.",
+    "quoteTitle": "Citations et liens",
+    "quoteText": "Sélectionnez du texte, faites un clic droit et choisissez « Mettre de côté avec une citation… » pour le garder avec une note. Un clic droit sur un lien le met de côté sans l’ouvrir.",
+    "onceTitle": "Garder ou fermer, une seule fois",
+    "onceText": "Clic droit sur l’icône : « Mettre de côté sans fermer l’onglet » ou « Mettre de côté et fermer l’onglet » passe outre le réglage pour un onglet. Chacun peut aussi avoir son raccourci.",
+    "shelfTitle": "Où se trouve l’étagère",
+    "shelfText": "L’étagère se trouve sur la page du nouvel onglet. Si vous utilisez le nouvel onglet du navigateur, ouvrez-la depuis le menu du clic droit sur l’icône ou depuis les réglages.",
+    "openShelf": "Ouvrir l’étagère",
+    "openSettings": "Réglages"
   }
 }

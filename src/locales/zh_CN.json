@@ -26,7 +26,8 @@
     "stashQuote": "带引用搁置…",
     "stashLink": "搁置链接",
     "stashTabKeep": "搁置并保持标签页打开",
-    "stashTabClose": "搁置并关闭标签页"
+    "stashTabClose": "搁置并关闭标签页",
+    "openShelf": "打开搁置区"
   },
   "action": {
     "stash": "搁置此标签页",
@@ -73,7 +74,9 @@
     "closeAfterStashHint": "可释放标签页占用的内存。默认关闭：标签页保持打开，搁置架上只会多出一条记录。",
     "shortcuts": "键盘快捷键",
     "shortcutNone": "未设置",
-    "shortcutsChange": "更改快捷键…"
+    "shortcutsChange": "更改快捷键…",
+    "openShelf": "打开搁置区",
+    "openShelfHint": "直接打开搁置区页面。如果你使用浏览器自带的新标签页，这会很方便。"
   },
   "backup": {
     "title": "备份",
@@ -115,7 +118,8 @@
     "stashFailed": "无法搁置",
     "generic": "出了点问题，请重试",
     "quota": "存储空间不足。请从搁置区删除一些内容，或在设置中取消上限",
-    "enterAddress": "请输入网站地址，例如 github.com"
+    "enterAddress": "请输入网站地址，例如 github.com",
+    "incognito": "无痕标签页无法搁置到共享的搁板"
   },
   "note": {
     "title": "带备注搁置",
@@ -159,7 +163,10 @@
     "openNow": "当前已打开：",
     "stashGroup": "搁置",
     "search": "搜索搁置区",
-    "noMatches": "没有找到内容。"
+    "noMatches": "没有找到内容。",
+    "hintQuote": "在页面上选中文字，右键选择“带引用搁置…”即可保存引用。",
+    "hintSwipe": "向后滑动会关闭通过链接打开的标签页。",
+    "hintOnce": "右键点击工具栏图标，可无视设置，单次搁置并保留或关闭标签页。"
   },
   "group": {
     "name": "分组名称",
@@ -233,5 +240,27 @@
   "dnd": {
     "added": "已添加到分组“$1”",
     "duplicate": "分组“$1”中已有此页面"
+  },
+  "swipe": {
+    "notClosable": "这个标签页无法通过滑动关闭：它不是通过链接打开的"
+  },
+  "welcome": {
+    "title": "欢迎使用 Tabivore",
+    "lead": "两个小习惯：用滑动关闭链接打开的标签页，把标签页搁置起来留待以后。",
+    "swipeTitle": "向后滑动即可关闭标签页",
+    "swipeText": "当链接在新标签页中打开时，在其上向后滑动，标签页就会关闭，并回到你来时的页面。你自己打开的标签页不会被关闭。",
+    "stashTitle": "把标签页搁置起来留待以后",
+    "stashIcon": "点击工具栏图标（可在设置中更改），标签页就会连同日期一起放入搁置区。",
+    "stashKey": "标签页的快捷键：",
+    "groupKey": "标签页组的快捷键：",
+    "noKey": "尚未分配快捷键。你可以在浏览器的快捷键设置中选择。",
+    "quoteTitle": "引用与链接",
+    "quoteText": "选中文字，右键选择“带引用搁置…”，即可连同备注一起保存。右键点击链接，可不打开直接搁置。",
+    "onceTitle": "保留或关闭，仅此一次",
+    "onceText": "右键点击图标：“搁置并保持标签页打开”或“搁置并关闭标签页”会对单个标签页覆盖设置。两者也可以单独设置快捷键。",
+    "shelfTitle": "搁置区在哪里",
+    "shelfText": "搁置区位于新标签页上。如果你使用浏览器自带的新标签页，请从图标的右键菜单或设置中打开。",
+    "openShelf": "打开搁置区",
+    "openSettings": "设置"
   }
 }

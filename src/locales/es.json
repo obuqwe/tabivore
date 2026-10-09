@@ -26,7 +26,8 @@
     "stashQuote": "Apartar con cita…",
     "stashLink": "Apartar enlace",
     "stashTabKeep": "Apartar sin cerrar la pestaña",
-    "stashTabClose": "Apartar y cerrar la pestaña"
+    "stashTabClose": "Apartar y cerrar la pestaña",
+    "openShelf": "Abrir el estante"
   },
   "action": {
     "stash": "Apartar esta pestaña",
@@ -73,7 +74,9 @@
     "closeAfterStashHint": "Libera la memoria de la pestaña. Desactivado por defecto: la pestaña sigue abierta y solo queda una entrada en el estante.",
     "shortcuts": "Atajos de teclado",
     "shortcutNone": "sin asignar",
-    "shortcutsChange": "Cambiar atajos…"
+    "shortcutsChange": "Cambiar atajos…",
+    "openShelf": "Abrir el estante",
+    "openShelfHint": "Abre la página del estante directamente. Útil si usas la pestaña nueva del propio navegador."
   },
   "backup": {
     "title": "Copia de seguridad",
@@ -115,7 +118,8 @@
     "stashFailed": "No se pudo apartar",
     "generic": "Algo salió mal. Inténtalo de nuevo",
     "quota": "No hay espacio suficiente. Elimina algo del estante o quita el límite en los ajustes",
-    "enterAddress": "Escribe la dirección de un sitio, por ejemplo github.com"
+    "enterAddress": "Escribe la dirección de un sitio, por ejemplo github.com",
+    "incognito": "Las pestañas de incógnito no se pueden apartar en el estante común"
   },
   "note": {
     "title": "Apartar con una nota",
@@ -159,7 +163,10 @@
     "openNow": "Abierto ahora:",
     "stashGroup": "Apartar",
     "search": "Buscar en el estante",
-    "noMatches": "No se encontró nada."
+    "noMatches": "No se encontró nada.",
+    "hintQuote": "Selecciona texto en una página, haz clic derecho y elige «Apartar con cita…» para guardar una cita.",
+    "hintSwipe": "Deslizar hacia atrás cierra una pestaña abierta desde un enlace.",
+    "hintOnce": "Haz clic derecho en el icono de la barra para apartar una vez y conservar o cerrar la pestaña, sea cual sea el ajuste."
   },
   "group": {
     "name": "Nombre del grupo",
@@ -236,5 +243,27 @@
   "dnd": {
     "added": "Añadido al grupo «$1»",
     "duplicate": "El grupo «$1» ya tiene esta página"
+  },
+  "swipe": {
+    "notClosable": "Esta pestaña no se cierra deslizando: no se abrió desde un enlace"
+  },
+  "welcome": {
+    "title": "Te damos la bienvenida a Tabivore",
+    "lead": "Dos pequeños hábitos: cerrar las pestañas de enlaces con un gesto y apartar pestañas para más tarde.",
+    "swipeTitle": "Deslizar hacia atrás cierra la pestaña",
+    "swipeText": "Si un enlace se abrió en una pestaña nueva, desliza hacia atrás en ella: la pestaña se cierra y vuelves a la página de la que venías. Las pestañas que abriste tú no se cierran.",
+    "stashTitle": "Aparta una pestaña para después",
+    "stashIcon": "Haz clic en el icono de la barra (puedes cambiarlo en los ajustes) y la pestaña pasa al estante con su fecha.",
+    "stashKey": "Atajo para una pestaña:",
+    "groupKey": "para un grupo de pestañas:",
+    "noKey": "Aún no hay ningún atajo asignado. Puedes elegir uno en los ajustes de atajos del navegador.",
+    "quoteTitle": "Citas y enlaces",
+    "quoteText": "Selecciona texto, haz clic derecho y elige «Apartar con cita…» para guardarlo con una nota. Con clic derecho en un enlace, lo apartas sin abrirlo.",
+    "onceTitle": "Conservar o cerrar, solo una vez",
+    "onceText": "Clic derecho en el icono: «Apartar sin cerrar la pestaña» o «Apartar y cerrar la pestaña» anula el ajuste para una pestaña. También puedes asignarles atajos propios.",
+    "shelfTitle": "Dónde está el estante",
+    "shelfText": "El estante está en la página de pestaña nueva. Si usas la pestaña nueva del navegador, ábrelo desde el menú de clic derecho del icono o desde los ajustes.",
+    "openShelf": "Abrir el estante",
+    "openSettings": "Ajustes"
   }
 }

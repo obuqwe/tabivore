@@ -81,6 +81,11 @@
 
   {#if isEmpty}
     <p class="empty">{shortcut ? t('shelf.emptyWithShortcut', shortcut) : t('shelf.empty')}</p>
+    <ul class="hints">
+      <li>{t('shelf.hintQuote')}</li>
+      <li>{t('shelf.hintSwipe')}</li>
+      <li>{t('shelf.hintOnce')}</li>
+    </ul>
   {/if}
 
   <UndoHost />
@@ -89,6 +94,7 @@
 <style>
   .groups { display: grid; gap: 8px; margin: 0 0 12px; padding: 0; list-style: none; }
   .groups:empty { margin: 0; }
+  .hints { margin: 0; padding: 0 8px 0 28px; color: var(--muted); font-size: 13px; display: grid; gap: 4px; }
   .error { margin: 0 0 8px; color: var(--danger); }
   .shelf-find { display: flex; align-items: center; gap: 8px; padding: 2px 10px; margin-bottom: 8px; color: var(--muted); }
   .shelf-find input { border: 0; background: transparent; padding: 6px 0; }

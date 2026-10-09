@@ -1,5 +1,6 @@
 import { ClosableCache } from '@/lib/closable';
 import { DEFAULT_GESTURE_CONFIG, SwipeDetector, type GestureUpdate } from '@/lib/gesture';
+import { HINT_COOLDOWN_MS, hintDue, showHint } from '@/lib/hint-toast';
 import { probeHistory } from '@/lib/history';
 import { SwipeIndicator } from '@/lib/indicator';
 import type { GestureEvent } from '@/lib/gesture-trace';
@@ -29,8 +30,14 @@ export default defineContentScript({
     // Asking only on the first swipe would drop that swipe whenever it ends before the worker replies.
     const closable = new ClosableCache(async () => {
       const reply = await chrome.runtime.sendMessage<ContentMessage, QueryClosableResponse>({ type: 'query-closable' });
+      hint = reply?.hint;
       return reply?.closable;
     });
+    // A second detector for tabs that cannot be closed: it only decides whether to explain why nothing happened.
+    const hintDetector = new SwipeDetector({ ...DEFAULT_GESTURE_CONFIG });
+    let hint: string | undefined;
+    let lastHint: number | undefined;
+    let active: SwipeDetector = detector;
     let endTimer: ReturnType<typeof setTimeout> | undefined;
     let peak = 0;
     let lastRejectLog = -Infinity;
@@ -43,6 +50,7 @@ export default defineContentScript({
     function applySettings(next: Settings) {
       settings = next;
       detector.setConfig({ threshold: next.threshold });
+      hintDetector.setConfig({ threshold: next.threshold });
     }
     void loadSettings().then(applySettings);
     ctx.onInvalidated(watchSettings(applySettings));
@@ -88,11 +96,19 @@ export default defineContentScript({
       }
     }
 
+    /** A full back swipe on a tab that has no parent: say why nothing happens, but not over and over. */
+    function applyHint(update: GestureUpdate) {
+      if (update.phase !== 'triggered' || !hint || !hintDue(lastHint, Date.now(), HINT_COOLDOWN_MS)) return;
+      lastHint = Date.now();
+      showHint(hint);
+    }
+
     function scheduleEnd() {
       clearTimeout(endTimer);
       endTimer = setTimeout(() => {
         endTimer = undefined;
-        apply(detector.end());
+        if (active === detector) apply(detector.end());
+        else hintDetector.end();
       }, DEFAULT_GESTURE_CONFIG.gapMs + 20);
     }
 
@@ -120,14 +136,17 @@ export default defineContentScript({
           void closable.refresh(); // the early ask failed: retry, this swipe is lost
           return;
         }
-        if (!closable.closable) return;
+        active = closable.closable ? detector : hintDetector;
       }
 
       // Both must be read while the event is dispatching; defaultPrevented only after the page had its say.
       const scrollable = canScrollLeft(event);
       const t = event.timeStamp;
+      const target = active;
       setTimeout(() => {
-        apply(detector.feed({ dx, dy, t, canScrollLeft: scrollable, consumed: event.defaultPrevented }));
+        const update = target.feed({ dx, dy, t, canScrollLeft: scrollable, consumed: event.defaultPrevented });
+        if (target === detector) apply(update);
+        else applyHint(update);
       }, 0);
       scheduleEnd();
     }

@@ -4,6 +4,7 @@ import { traceGesture } from '@/lib/gesture-log';
 import { cleanDetail, isGestureEvent } from '@/lib/gesture-trace';
 import { syncActionTitle } from '@/lib/action';
 import { ensureLocale } from '@/lib/locale-prefs';
+import { isFirstInstall, openOwnPage } from '@/lib/own-page';
 import { noteTexts } from '@/lib/note-texts';
 import { describeSaveError } from '@/lib/shelf';
 import * as stash from '@/lib/stash';
@@ -48,7 +49,7 @@ async function swipeClose(tabId: number, delayMs: number, reply: (r: SwipeCloseR
   }
 }
 
-async function runUiCommand(message: UiMessage): Promise<CommandResult> {
+async function runUiCommand(message: UiMessage, incognito = false): Promise<CommandResult> {
   await ensureLocale(); // error texts come back in the user's language
   const run = (): Promise<CommandResult> => {
     switch (message.type) {
@@ -59,7 +60,7 @@ async function runUiCommand(message: UiMessage): Promise<CommandResult> {
       case 'restore-group':
         return stash.restoreGroup(message.id);
       case 'stash-link':
-        return stash.stashLink(message.url, message.title);
+        return stash.stashLink(message.url, message.title, incognito);
     }
   };
   return run().catch((error) => {
@@ -81,7 +82,7 @@ export default defineBackground(() => {
     if (isUiMessage(message)) {
       // Only our own pages (popup, new tab) may stash and restore.
       if (sender.id !== chrome.runtime.id || !sender.url?.startsWith(chrome.runtime.getURL(''))) return false;
-      void runUiCommand(message).then(sendResponse);
+      void runUiCommand(message, sender.tab?.incognito).then(sendResponse);
       return true;
     }
 
@@ -91,9 +92,10 @@ export default defineBackground(() => {
     if (message.type === 'query-closable') {
       tabs
         .isClosable(tabId)
-        .then((closable) => {
+        .then(async (closable) => {
           void traceGesture('opened-by-link', closable ? 'yes' : 'no');
-          sendResponse({ closable } satisfies QueryClosableResponse);
+          if (!closable) await ensureLocale();
+          sendResponse({ closable, ...(closable ? {} : { hint: t('swipe.notClosable') }) } satisfies QueryClosableResponse);
         })
         .catch((error) => {
           void logError('background', error);
@@ -138,13 +140,19 @@ export default defineBackground(() => {
       // Right-click on the toolbar icon: a one-off stash that ignores "close after stashing".
       chrome.contextMenus.create({ id: 'stash-tab-keep', title: t('menu.stashTabKeep'), contexts: ['action'] });
       chrome.contextMenus.create({ id: 'stash-tab-close', title: t('menu.stashTabClose'), contexts: ['action'] });
+      // The shelf lives on our new tab page; this reaches it even when the browser's standard new tab is back.
+      chrome.contextMenus.create({ id: 'open-shelf', title: t('menu.openShelf'), contexts: ['action'] });
       // With text selected the menu offers to keep it as a quote instead.
       chrome.contextMenus.create({ id: 'stash-quote', title: t('menu.stashQuote'), contexts: ['selection'] });
       chrome.contextMenus.create({ id: 'stash-link', title: t('menu.stashLink'), contexts: ['link'] });
     });
   };
   // The icon's tooltip says what a click does, in the language chosen in the settings.
-  chrome.runtime.onInstalled.addListener(() => void Promise.all([createMenus(), syncActionTitle()]));
+  chrome.runtime.onInstalled.addListener((details) => {
+    void Promise.all([createMenus(), syncActionTitle()]);
+    // A short welcome, only for a fresh install: never after an update or a reload.
+    if (isFirstInstall(details)) void openOwnPage('welcome').catch((error) => logError('background', error));
+  });
   chrome.runtime.onStartup.addListener(() => void Promise.all([createMenus(), syncActionTitle()]));
   void syncActionTitle();
 
@@ -167,6 +175,7 @@ export default defineBackground(() => {
   void loadSettings().then((settings) => (shown ??= { language: settings.language, icon: settings.stashOnIconClick }));
   chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     if (info.menuItemId === 'stash-tab' && tab?.id !== undefined) void stash.stashTab(tab.id);
+    if (info.menuItemId === 'open-shelf') void openOwnPage('newtab').catch((error) => logError('background', error));
     if (info.menuItemId === 'stash-tab-keep' && tab?.id !== undefined) void stash.stashTab(tab.id, {}, false);
     if (info.menuItemId === 'stash-tab-close' && tab?.id !== undefined) void stash.stashTab(tab.id, {}, true);
     if (info.menuItemId === 'stash-quote' && tab?.id !== undefined) {
@@ -182,7 +191,7 @@ export default defineBackground(() => {
     }
     if (info.menuItemId === 'stash-link' && info.linkUrl) {
       const text = (await linkTextFrom(tab?.id, info.linkUrl)) ?? info.selectionText;
-      await stash.stashLink(info.linkUrl, text);
+      await stash.stashLink(info.linkUrl, text, tab?.incognito);
     }
   });
 

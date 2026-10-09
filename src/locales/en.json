@@ -26,7 +26,8 @@
     "stashQuote": "Stash with quote…",
     "stashLink": "Stash link",
     "stashTabKeep": "Stash and keep tab open",
-    "stashTabClose": "Stash and close tab"
+    "stashTabClose": "Stash and close tab",
+    "openShelf": "Open the shelf"
   },
   "action": {
     "stash": "Stash this tab",
@@ -73,7 +74,9 @@
     "closeAfterStashHint": "Frees the tab’s memory. Off by default: the tab stays open and only gets a mark on the shelf.",
     "shortcuts": "Keyboard shortcuts",
     "shortcutNone": "not set",
-    "shortcutsChange": "Change shortcuts…"
+    "shortcutsChange": "Change shortcuts…",
+    "openShelf": "Open the shelf",
+    "openShelfHint": "Opens the shelf page directly. Handy if you use the browser’s own new tab page."
   },
   "backup": {
     "title": "Backup",
@@ -115,7 +118,8 @@
     "stashFailed": "Couldn’t stash",
     "generic": "Something went wrong. Try again",
     "quota": "Not enough storage space. Delete something from the shelf or lift the limit in the settings",
-    "enterAddress": "Enter a site address, for example github.com"
+    "enterAddress": "Enter a site address, for example github.com",
+    "incognito": "Private tabs can’t be stashed to the shared shelf"
   },
   "note": {
     "title": "Stash with a note",
@@ -159,7 +163,10 @@
     "openNow": "Open now:",
     "stashGroup": "Stash",
     "search": "Search the shelf",
-    "noMatches": "Nothing found."
+    "noMatches": "Nothing found.",
+    "hintQuote": "Select text on a page, right-click and choose “Stash with quote…” to keep a quote.",
+    "hintSwipe": "A back swipe closes a tab that was opened from a link.",
+    "hintOnce": "Right-click the toolbar icon to stash once and keep or close the tab, whatever the setting."
   },
   "group": {
     "name": "Group name",
@@ -236,5 +243,27 @@
   "dnd": {
     "added": "Added to the group “$1”",
     "duplicate": "The group “$1” already has this page"
+  },
+  "swipe": {
+    "notClosable": "This tab isn’t closable by swipe: it wasn’t opened from a link"
+  },
+  "welcome": {
+    "title": "Welcome to Tabivore",
+    "lead": "Two small habits: close link tabs with a swipe, and put tabs aside for later.",
+    "swipeTitle": "Swipe back closes the tab",
+    "swipeText": "When a link opened in a new tab, swipe back on it and the tab closes, leaving you on the page you came from. Tabs you opened yourself are not closed.",
+    "stashTitle": "Stash a tab for later",
+    "stashIcon": "Click the toolbar icon (you can change this in the settings) and the tab goes to the shelf with its date.",
+    "stashKey": "Shortcut for a tab:",
+    "groupKey": "for a tab group:",
+    "noKey": "No shortcut is assigned yet. You can pick one in the browser’s shortcut settings.",
+    "quoteTitle": "Quotes and links",
+    "quoteText": "Select text, right-click and choose “Stash with quote…” to keep it with a note. Right-click a link to stash it without opening it.",
+    "onceTitle": "Keep or close, just once",
+    "onceText": "Right-click the toolbar icon: “Stash and keep tab open” or “Stash and close tab” overrides the setting for one tab. Both can also get their own shortcuts.",
+    "shelfTitle": "Where the shelf is",
+    "shelfText": "The shelf is on the new tab page. If you use the browser’s own new tab page, open it from the toolbar icon’s right-click menu or from the settings.",
+    "openShelf": "Open the shelf",
+    "openSettings": "Settings"
   }
 }

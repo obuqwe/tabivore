@@ -26,6 +26,8 @@ export type ContentMessage =
 
 export interface QueryClosableResponse {
   closable: boolean;
+  /** Said on the page when a back swipe finds nothing to close; the worker resolves it in the user's language. */
+  hint?: string;
 }
 
 export interface SwipeCloseResponse {

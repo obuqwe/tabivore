@@ -9,6 +9,7 @@
   import { applyImport, downloadBackup, parseBackupFile, type ImportMode } from '@/lib/backup-io';
   import { DEFAULT_SETTINGS, STORAGE_SOFT_LIMIT, loadSettings, updateSettings, type Settings } from '@/lib/storage';
   import { cleanDensity } from '@/lib/density';
+  import { openOwnPage } from '@/lib/own-page';
 
   let settings = $state<Settings>({ ...DEFAULT_SETTINGS });
   let hostsText = $state('');
@@ -149,6 +150,10 @@
 
     <section class="card">
       <h2>{t('options.sectionShelf')}</h2>
+      <div class="field">
+        <div><button onclick={() => void openOwnPage('newtab')}>{t('options.openShelf')}</button></div>
+        <small>{t('options.openShelfHint')}</small>
+      </div>
       <div class="field">
         <label class="switch">
           <input
