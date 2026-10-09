@@ -160,10 +160,24 @@
   .tile:hover { background: var(--card); }
   .tile.dragging { opacity: 0.4; }
   .tile.over { box-shadow: inset 0 0 0 2px var(--accent); }
-  .edit { position: absolute; top: 4px; right: 4px; opacity: 0; }
+  /* Icon sits 12px from the tile top and 36px tall, so its centre is at y=30 and its bottom edge at y=48.
+     The pencil takes the top-right corner (y 0-24); the arrows take the lower band (y 24-48) at the
+     left and right edges, so none of the three boxes overlaps the favicon (x 34-70 in a 104px tile). */
+  .edit {
+    position: absolute; top: 0; right: 2px; width: 24px; height: 24px; padding: 0;
+    align-items: center; justify-content: center; opacity: 0;
+  }
   .tile:hover .edit, .edit:focus-visible { opacity: 1; }
-  .moves { position: absolute; top: 4px; left: 4px; display: flex; opacity: 0; }
-  .tile:hover .moves, .tile:focus-within .moves { opacity: 1; }
+  .moves {
+    position: absolute; top: 24px; left: 2px; right: 2px; display: flex; justify-content: space-between;
+    opacity: 0; pointer-events: none;
+  }
+  .moves .move {
+    width: 24px; height: 24px; padding: 0; align-items: center; justify-content: center;
+    pointer-events: auto;
+  }
+  /* :focus-visible, not :focus-within: a mouse click focuses the arrow but must not leave it shown */
+  .tile:hover .moves, .tile:has(:focus-visible) .moves { opacity: 1; }
   .flip { display: inline-flex; transform: rotate(180deg); }
   .add { border: 0; color: var(--muted); font-size: 12px; }
   .add:hover { background: var(--card); color: var(--text); }
