@@ -177,7 +177,8 @@
     "delete": "Eliminar grupo",
     "openFound": "Abrir encontradas ($1)",
     "moveHere": "Mover a un grupo",
-    "moveTo": "Mover al grupo:"
+    "moveTo": "Mover al grupo:",
+    "moveOut": "Sacar del grupo"
   },
   "stashed": {
     "title": "Pestañas apartadas",
@@ -225,7 +226,8 @@
     "removedMany": "Eliminado: $1",
     "undo": "Deshacer",
     "restored": "Restaurado",
-    "moved": "Movido al grupo"
+    "moved": "Movido al grupo",
+    "movedOut": "Sacada del grupo"
   },
   "bulk": {
     "tools": "Acciones con las pestañas guardadas",
@@ -283,6 +285,7 @@
     "groupRename": "Renombrar grupo: $1",
     "groupDelete": "Eliminar grupo: $1",
     "groupOpen": "Abrir: $1",
-    "moveToGroup": "Mover a un grupo: $1"
+    "moveToGroup": "Mover a un grupo: $1",
+    "moveOut": "Sacar del grupo: $1"
   }
 }

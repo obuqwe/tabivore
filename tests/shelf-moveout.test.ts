@@ -1,0 +1,56 @@
+import { describe, expect, it } from 'vitest';
+import { moveTabOutOfGroup, undoMoveOutOfGroup, type StashedGroup, type StashedTab } from '../src/lib/shelf';
+
+const tab = (id: string, url: string): StashedTab => ({ id, url, title: id, savedAt: 1 });
+const group = (id: string, urls: string[]): StashedGroup => ({
+  id,
+  title: id,
+  color: 'blue',
+  savedAt: 1,
+  tabs: urls.map((url) => ({ url, title: url })),
+});
+
+describe('moveTabOutOfGroup', () => {
+  it('makes the link a separate newest tab and removes it from the group', () => {
+    const moved = moveTabOutOfGroup([tab('a', 'https://a.test/')], [group('g', ['https://x.test/', 'https://y.test/'])], 'g', 1, 'new', 99);
+    expect(moved.status).toBe('moved');
+    if (moved.status !== 'moved') return;
+    expect(moved.tabs.map((t) => t.id)).toEqual(['new', 'a']);
+    expect(moved.tabs[0]).toMatchObject({ url: 'https://y.test/', savedAt: 99 });
+    expect(moved.groups[0]!.tabs.map((t) => t.url)).toEqual(['https://x.test/']);
+    expect(moved.removedGroup).toBeUndefined();
+  });
+
+  it('only removes the link when the shelf already has that address', () => {
+    const moved = moveTabOutOfGroup([tab('a', 'https://y.test/')], [group('g', ['https://x.test/', 'https://y.test/'])], 'g', 1, 'new');
+    if (moved.status !== 'moved') throw new Error('expected moved');
+    expect(moved.created).toBeUndefined();
+    expect(moved.tabs.map((t) => t.id)).toEqual(['a']);
+    expect(moved.groups[0]!.tabs).toHaveLength(1);
+  });
+
+  it('removes a group left without links, and the undo brings it back at its place', () => {
+    const groups = [group('g1', ['https://1.test/']), group('g2', ['https://2.test/']), group('g3', ['https://3.test/'])];
+    const moved = moveTabOutOfGroup([], groups, 'g2', 0, 'new');
+    if (moved.status !== 'moved') throw new Error('expected moved');
+    expect(moved.groups.map((g) => g.id)).toEqual(['g1', 'g3']);
+    const back = undoMoveOutOfGroup(moved.tabs, moved.groups, 'g2', moved);
+    expect(back.groups.map((g) => g.id)).toEqual(['g1', 'g2', 'g3']);
+    expect(back.tabs).toEqual([]);
+  });
+
+  it('undo puts the link back at its position and drops the new tab', () => {
+    const groups = [group('g', ['https://a.test/', 'https://b.test/', 'https://c.test/'])];
+    const moved = moveTabOutOfGroup([], groups, 'g', 1, 'new');
+    if (moved.status !== 'moved') throw new Error('expected moved');
+    expect(moved.groups[0]!.tabs.map((t) => t.url)).toEqual(['https://a.test/', 'https://c.test/']);
+    const back = undoMoveOutOfGroup(moved.tabs, moved.groups, 'g', moved);
+    expect(back.groups[0]!.tabs.map((t) => t.url)).toEqual(['https://a.test/', 'https://b.test/', 'https://c.test/']);
+    expect(back.tabs).toEqual([]);
+  });
+
+  it('reports a missing group or link', () => {
+    expect(moveTabOutOfGroup([], [group('g', ['https://a.test/'])], 'nope', 0, 'n').status).toBe('missing');
+    expect(moveTabOutOfGroup([], [group('g', ['https://a.test/'])], 'g', 5, 'n').status).toBe('missing');
+  });
+});

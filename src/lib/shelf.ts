@@ -735,5 +735,70 @@ export function undoMoveToGroup(
   };
 }
 
+export type MoveOutOfGroup =
+  | {
+      status: 'moved';
+      tabs: StashedTab[];
+      groups: StashedGroup[];
+      /** The separate tab made from the link; none when the shelf already had that address. */
+      created?: StashedTab;
+      link: StashedGroupTab;
+      at: number;
+      /** The group, when the link was its last one: it is removed with it, and put back by the undo. */
+      removedGroup?: Removed<StashedGroup>;
+    }
+  | { status: 'missing' };
+
+/**
+ * Take one link out of a group and make it a separate stashed tab (the newest one). When the shelf already
+ * has a tab with that address the link just leaves the group. A group left without links is removed.
+ */
+export function moveTabOutOfGroup(
+  tabs: StashedTab[],
+  groups: StashedGroup[],
+  groupId: string,
+  at: number,
+  newTabId: string,
+  now: number = Date.now(),
+): MoveOutOfGroup {
+  const groupIndex = groups.findIndex((g) => g.id === groupId);
+  const group = groups[groupIndex];
+  const link = group?.tabs[at];
+  if (!group || !link) return { status: 'missing' };
+
+  const taken = tabs.some((tab) => tab.url === link.url);
+  const created: StashedTab | undefined = taken ? undefined : { id: newTabId, url: link.url, title: link.title || link.url, savedAt: now };
+  const last = group.tabs.length === 1;
+  return {
+    status: 'moved',
+    tabs: created ? [created, ...tabs] : tabs,
+    groups: last ? groups.filter((g) => g.id !== groupId) : groups.map((g) => (g.id === groupId ? removeGroupTab(g, at) : g)),
+    ...(created ? { created } : {}),
+    link,
+    at,
+    ...(last ? { removedGroup: { item: group, index: groupIndex } } : {}),
+  };
+}
+
+/** Undo moveTabOutOfGroup: the link goes back to its place in the group (or the removed group returns), the new tab goes. */
+export function undoMoveOutOfGroup(
+  tabs: StashedTab[],
+  groups: StashedGroup[],
+  groupId: string,
+  moved: Extract<MoveOutOfGroup, { status: 'moved' }>,
+): { tabs: StashedTab[]; groups: StashedGroup[] } {
+  const nextTabs = moved.created ? removeById(tabs, moved.created.id) : tabs;
+  if (moved.removedGroup) return { tabs: nextTabs, groups: restoreRemoved(groups, [moved.removedGroup]) };
+  return {
+    tabs: nextTabs,
+    groups: groups.map((g) => {
+      if (g.id !== groupId) return g;
+      const list = [...g.tabs];
+      list.splice(Math.min(moved.at, list.length), 0, moved.link);
+      return { ...g, tabs: list };
+    }),
+  };
+}
+
 /** Ids of the tabs that auto-archive put on the shelf and the user did not pin. */
 export const autoArchivedIds = (tabs: StashedTab[]): string[] => tabs.filter((tab) => tab.source === 'auto' && !tab.pinned).map((tab) => tab.id);

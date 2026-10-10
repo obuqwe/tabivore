@@ -1,10 +1,11 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import { t } from '@/lib/t';
   import { command } from '@/lib/api';
   import { logError } from '@/lib/error-log';
   import { colorOf, describeSaveError, domainOf, editGroupTab, formatFullDate, formatSavedAt, highlightParts, saveGroup, setPinned, tabsCount, visibleGroupTabs, type StashedGroup, type StashedGroupTab } from '@/lib/shelf';
   import { stashedGroupsItem, updateItem } from '@/lib/shelf-storage';
-  import { addTabToGroup, deleteGroup } from '@/lib/shelf-actions';
+  import { addTabToGroup, deleteGroup, moveOutOfGroup } from '@/lib/shelf-actions';
   import { announce } from '@/lib/announce.svelte';
   import { isTabDrag, TAB_DRAG_TYPE } from '@/lib/drag';
   import { openUrls } from '@/lib/open-tabs';
@@ -108,6 +109,16 @@
     else if (result === 'duplicate') onerror(t('dnd.duplicate', name));
   }
 
+  /** Take a link out of the group; the focus stays on the next "take out" button, else moves to the shelf search. */
+  async function moveOut(index: number, position: number, from: HTMLElement) {
+    const card = from.closest('[data-shelf-kind="group"]');
+    const result = await moveOutOfGroup(group.id, index);
+    if (result !== 'moved') return;
+    await tick();
+    const left = card?.isConnected ? [...card.querySelectorAll<HTMLElement>('[data-act="moveOut"]')] : [];
+    (left[Math.min(position, left.length - 1)] ?? document.querySelector<HTMLElement>('[data-shelf-search]'))?.focus();
+  }
+
   const focusOnMount = (node: HTMLInputElement) => {
     node.focus();
     node.select();
@@ -180,7 +191,7 @@
     {#if showList}
       <div class="list" id={panelId}>
         <!-- the same address can be in a group twice, so rows are not keyed by it -->
-        {#each rows as { tab, index }}
+        {#each rows as { tab, index }, position}
           <div class="row" class:compact>
             <a class="grow link" href={tab.url}>
               <Favicon url={tab.url} title={tab.title} size={20} />
@@ -191,6 +202,15 @@
             </a>
             <button class="icon remove" aria-label={t('entry.editLink', tab.title || domainOf(tab.url) || tab.url)} title={t('link.edit')} onclick={() => (linkEditing = index)}>
               <Icon name="link" size={13} />
+            </button>
+            <button
+              class="icon remove"
+              data-act="moveOut"
+              aria-label={t('entry.moveOut', tab.title || domainOf(tab.url) || tab.url)}
+              title={t('group.moveOut')}
+              onclick={(e) => void moveOut(index, position, e.currentTarget)}
+            >
+              <Icon name="arrow-out" size={13} />
             </button>
           </div>
         {/each}

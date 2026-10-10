@@ -177,7 +177,8 @@
     "delete": "グループを削除",
     "openFound": "見つかったタブを開く（$1）",
     "moveHere": "グループに移動",
-    "moveTo": "移動先のグループ:"
+    "moveTo": "移動先のグループ:",
+    "moveOut": "グループから出す"
   },
   "stashed": {
     "title": "保留したタブ",
@@ -222,7 +223,8 @@
     "removedMany": "削除しました: $1",
     "undo": "元に戻す",
     "restored": "元に戻しました",
-    "moved": "グループに移動しました"
+    "moved": "グループに移動しました",
+    "movedOut": "グループから出しました"
   },
   "bulk": {
     "tools": "保留したタブの操作",
@@ -280,6 +282,7 @@
     "groupRename": "グループ名を変更: $1",
     "groupDelete": "グループを削除: $1",
     "groupOpen": "開く: $1",
-    "moveToGroup": "グループに移動: $1"
+    "moveToGroup": "グループに移動: $1",
+    "moveOut": "グループから出す: $1"
   }
 }

@@ -177,7 +177,8 @@
     "delete": "Delete group",
     "openFound": "Open found ($1)",
     "moveHere": "Move to a group",
-    "moveTo": "Move to the group:"
+    "moveTo": "Move to the group:",
+    "moveOut": "Take out of the group"
   },
   "stashed": {
     "title": "Stashed tabs",
@@ -225,7 +226,8 @@
     "removedMany": "Deleted: $1",
     "undo": "Undo",
     "restored": "Restored",
-    "moved": "Moved to the group"
+    "moved": "Moved to the group",
+    "movedOut": "Taken out of the group"
   },
   "bulk": {
     "tools": "Actions on stashed tabs",
@@ -283,6 +285,7 @@
     "groupRename": "Rename group: $1",
     "groupDelete": "Delete group: $1",
     "groupOpen": "Open: $1",
-    "moveToGroup": "Move to a group: $1"
+    "moveToGroup": "Move to a group: $1",
+    "moveOut": "Take out of the group: $1"
   }
 }

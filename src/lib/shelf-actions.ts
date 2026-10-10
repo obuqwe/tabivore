@@ -4,12 +4,15 @@ import { logError } from './error-log';
 import {
   describeSaveError,
   insertAnnotation,
+  moveTabOutOfGroup,
   moveTabToGroup,
+  newId,
   removeAnnotation,
   removeMany,
   restoreRemoved,
   tabAddressTaken,
   tabsCount,
+  undoMoveOutOfGroup,
   undoMoveToGroup,
   type Annotation,
   type Removed,
@@ -130,6 +133,35 @@ export async function addTabToGroup(tabId: string, groupId: string): Promise<'ad
       });
     }
     return 'added';
+  } catch (e) {
+    fail(e);
+    return 'failed';
+  }
+}
+
+/**
+ * Take a link out of a group and make it a separate tab on the shelf. The tab is saved first, so a failure in
+ * between leaves a copy rather than loses the link. Returns what happened.
+ */
+export async function moveOutOfGroup(groupId: string, at: number): Promise<'moved' | 'missing' | 'failed'> {
+  try {
+    const [tabs, groups] = await Promise.all([stashedTabsItem.getValue(), stashedGroupsItem.getValue()]);
+    const plan = moveTabOutOfGroup(tabs, groups, groupId, at, newId());
+    if (plan.status !== 'moved') return 'missing';
+
+    if (plan.created) {
+      const created = plan.created;
+      await updateItem(stashedTabsItem, (list) => (list.some((tab) => tab.url === created.url) ? list : [created, ...list]));
+    }
+    await updateItem(stashedGroupsItem, (list) => {
+      const again = moveTabOutOfGroup([], list, groupId, at, plan.created?.id ?? '');
+      return again.status === 'moved' && again.link.url === plan.link.url ? again.groups : list;
+    });
+    offerUndo(t('undo.movedOut'), async () => {
+      await updateItem(stashedGroupsItem, (list) => undoMoveOutOfGroup([], list, groupId, plan).groups);
+      await updateItem(stashedTabsItem, (list) => undoMoveOutOfGroup(list, [], groupId, plan).tabs);
+    });
+    return 'moved';
   } catch (e) {
     fail(e);
     return 'failed';

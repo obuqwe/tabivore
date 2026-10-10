@@ -177,7 +177,8 @@
     "delete": "删除分组",
     "openFound": "打开找到的（$1）",
     "moveHere": "移到分组",
-    "moveTo": "移到分组："
+    "moveTo": "移到分组：",
+    "moveOut": "移出分组"
   },
   "stashed": {
     "title": "已搁置的标签页",
@@ -222,7 +223,8 @@
     "removedMany": "已删除：$1",
     "undo": "撤销",
     "restored": "已恢复",
-    "moved": "已移入分组"
+    "moved": "已移入分组",
+    "movedOut": "已移出分组"
   },
   "bulk": {
     "tools": "对搁置标签页的操作",
@@ -280,6 +282,7 @@
     "groupRename": "重命名分组：$1",
     "groupDelete": "删除分组：$1",
     "groupOpen": "打开：$1",
-    "moveToGroup": "移到分组：$1"
+    "moveToGroup": "移到分组：$1",
+    "moveOut": "移出分组：$1"
   }
 }

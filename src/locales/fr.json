@@ -177,7 +177,8 @@
     "delete": "Supprimer le groupe",
     "openFound": "Ouvrir les résultats ($1)",
     "moveHere": "Déplacer dans un groupe",
-    "moveTo": "Déplacer dans le groupe :"
+    "moveTo": "Déplacer dans le groupe :",
+    "moveOut": "Sortir du groupe"
   },
   "stashed": {
     "title": "Onglets mis de côté",
@@ -225,7 +226,8 @@
     "removedMany": "Supprimés : $1",
     "undo": "Annuler",
     "restored": "Rétabli",
-    "moved": "Déplacé dans le groupe"
+    "moved": "Déplacé dans le groupe",
+    "movedOut": "Sorti du groupe"
   },
   "bulk": {
     "tools": "Actions sur les onglets mis de côté",
@@ -283,6 +285,7 @@
     "groupRename": "Renommer le groupe : $1",
     "groupDelete": "Supprimer le groupe : $1",
     "groupOpen": "Ouvrir : $1",
-    "moveToGroup": "Déplacer dans un groupe : $1"
+    "moveToGroup": "Déplacer dans un groupe : $1",
+    "moveOut": "Sortir du groupe : $1"
   }
 }
