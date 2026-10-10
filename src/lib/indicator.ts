@@ -1,8 +1,10 @@
-import { HEAD_END_X, MID_Y, dropGeometry, type DropGeometry } from './drop-shape';
+import { HEAD_END_R, HEAD_END_X, MID_Y, dropGeometry, type DropGeometry } from './drop-shape';
 import { prefersReducedMotion } from './motion';
 
 const NS = 'http://www.w3.org/2000/svg';
 const RING_R = 19;
+/** Distance between the ring and the edge of the full-size drop: HEAD_END_R minus RING_R. */
+const RING_INSET = HEAD_END_R - RING_R;
 const RING_LENGTH = 2 * Math.PI * RING_R;
 const SNAP_BACK_MS = 180;
 
@@ -100,7 +102,11 @@ export class SwipeIndicator {
     this.anchor!.setAttribute('rx', String(g.anchorRx));
     this.anchor!.setAttribute('ry', String(g.anchorRy));
     this.goo!.setAttribute('filter', fancy ? 'url(#goo)' : '');
-    this.face!.setAttribute('transform', `translate(${g.headX} 0)`);
+    // The ring and the "×" follow the head as it swells, so the ring never floats outside a small drop.
+    // The ring keeps the same distance from the edge of the drop at every size (3px, as on the full drop).
+    const scale = Math.max(0, (g.headR - RING_INSET) / (HEAD_END_R - RING_INSET));
+    this.face!.setAttribute('transform', `translate(${g.headX} ${MID_Y}) scale(${scale}) translate(0 ${-MID_Y})`);
+    this.face!.style.opacity = progress > 0 ? '1' : '0';
     this.ring!.style.strokeDashoffset = String(RING_LENGTH * (1 - Math.min(1, progress)));
   }
 
