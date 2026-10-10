@@ -5,6 +5,9 @@
   import { stored } from '@/lib/stored.svelte';
   import { cleanDensity } from '@/lib/density';
   import { useSetting } from '@/lib/settings.svelte';
+  import { announce } from '@/lib/announce.svelte';
+  import { isLinkDrag, LINK_DRAG_TYPE, parseLinkDrag } from '@/lib/drag';
+  import { moveOutOfGroup } from '@/lib/shelf-actions';
   import Icon from '@/lib/ui/Icon.svelte';
     import GroupCard from './GroupCard.svelte';
   import OpenGroups from './OpenGroups.svelte';
@@ -33,6 +36,35 @@
     });
     return () => clearTimeout(timer);
   });
+
+  /** A link is being dragged out of a group: the list of separate tabs shows where to drop it. */
+  let linkDrag = $state(false);
+  let overLoose = $state(false);
+
+  $effect(() => {
+    const start = (event: DragEvent) => {
+      if (event.dataTransfer?.types.includes(LINK_DRAG_TYPE)) linkDrag = true;
+    };
+    const end = () => (linkDrag = overLoose = false);
+    window.addEventListener('dragstart', start);
+    window.addEventListener('dragend', end);
+    window.addEventListener('drop', end);
+    return () => {
+      window.removeEventListener('dragstart', start);
+      window.removeEventListener('dragend', end);
+      window.removeEventListener('drop', end);
+    };
+  });
+
+  async function dropLink(event: DragEvent) {
+    if (!isLinkDrag(event)) return;
+    event.preventDefault();
+    overLoose = false;
+    const link = parseLinkDrag(event.dataTransfer?.getData(LINK_DRAG_TYPE));
+    if (!link) return;
+    const result = await moveOutOfGroup(link.groupId, link.index);
+    if (result === 'missing') showError(t('dnd.gone'));
+  }
 
   const isEmpty = $derived(groups.ready && tabs.ready && groups.value.length === 0 && tabs.value.length === 0);
   const hasItems = $derived(groups.value.length > 0 || tabs.value.length > 0);
@@ -75,7 +107,25 @@
     {/each}
   </ul>
 
-  <StashedTabs query={query} />
+  <!-- Where a link dragged out of a group lands; the "take out" button on each link does the same from the keyboard. -->
+  <div
+    class="loose"
+    class:armed={linkDrag}
+    class:over={overLoose}
+    role="presentation"
+    ondragover={(e) => {
+      if (!isLinkDrag(e)) return;
+      e.preventDefault();
+      overLoose = true;
+    }}
+    ondragleave={(e) => {
+      if (!(e.currentTarget as Element).contains(e.relatedTarget as Node | null)) overLoose = false;
+    }}
+    ondrop={dropLink}
+  >
+    {#if linkDrag}<p class="drophint">{t('dnd.dropOut')}</p>{/if}
+    <StashedTabs query={query} />
+  </div>
 
   {#if noMatches}
     <p class="empty">{t('shelf.noMatches')}</p>
@@ -97,6 +147,10 @@
   /* minmax(0, 1fr): a long title in an open group must not widen the column into its neighbour. */
   .groups { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 0 0 12px; padding: 0; list-style: none; }
   .groups:empty { margin: 0; }
+  .loose { border-radius: 10px; }
+  .loose.armed { outline: 2px dashed var(--border-strong); outline-offset: 4px; min-height: 64px; }
+  .loose.over { outline-color: var(--accent); background: var(--hover); }
+  .drophint { margin: 0 0 8px; color: var(--secondary); text-align: center; pointer-events: none; }
   .hints { margin: 0; padding: 0 8px 0 28px; color: var(--muted); font-size: 13px; display: grid; gap: 4px; }
   .error { margin: 0 0 8px; color: var(--danger); }
   .shelf-find { display: flex; align-items: center; gap: 8px; padding: 2px 10px; margin-bottom: 8px; color: var(--muted); }

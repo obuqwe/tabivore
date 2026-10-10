@@ -249,7 +249,9 @@
   },
   "dnd": {
     "added": "Added to the group “$1”",
-    "duplicate": "The group “$1” already has this page"
+    "duplicate": "The group “$1” already has this page",
+    "dropOut": "Drop here to take the link out of its group",
+    "gone": "That link is no longer in the group."
   },
   "swipe": {
     "notClosable": "This tab isn’t closable by swipe: it wasn’t opened from a link"

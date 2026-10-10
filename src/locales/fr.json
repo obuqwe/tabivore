@@ -249,7 +249,9 @@
   },
   "dnd": {
     "added": "Ajouté au groupe « $1 »",
-    "duplicate": "Le groupe « $1 » contient déjà cette page"
+    "duplicate": "Le groupe « $1 » contient déjà cette page",
+    "dropOut": "Déposez ici pour sortir le lien de son groupe",
+    "gone": "Ce lien n’est plus dans le groupe."
   },
   "swipe": {
     "notClosable": "Cet onglet ne se ferme pas d’un balayage : elle n’a pas été ouverte depuis un lien"

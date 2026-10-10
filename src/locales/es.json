@@ -249,7 +249,9 @@
   },
   "dnd": {
     "added": "Añadido al grupo «$1»",
-    "duplicate": "El grupo «$1» ya tiene esta página"
+    "duplicate": "El grupo «$1» ya tiene esta página",
+    "dropOut": "Suelta aquí para sacar el enlace de su grupo",
+    "gone": "Ese enlace ya no está en el grupo."
   },
   "swipe": {
     "notClosable": "Esta pestaña no se cierra deslizando: no se abrió desde un enlace"

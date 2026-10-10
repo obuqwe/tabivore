@@ -54,3 +54,15 @@ describe('moveTabOutOfGroup', () => {
     expect(moveTabOutOfGroup([], [group('g', ['https://a.test/'])], 'g', 5, 'n').status).toBe('missing');
   });
 });
+
+import { linkDragData, parseLinkDrag } from '../src/lib/drag';
+
+describe('link drag data', () => {
+  it('round-trips the group id and position', () => {
+    expect(parseLinkDrag(linkDragData('g-1', 3))).toEqual({ groupId: 'g-1', index: 3 });
+  });
+
+  it('rejects data that is not a link drag', () => {
+    for (const bad of [undefined, '', 'g-1', 'g-1\nx', 'g-1\n-1', 'g-1\n1.5', '\n2']) expect(parseLinkDrag(bad)).toBeUndefined();
+  });
+});

@@ -7,7 +7,7 @@
   import { stashedGroupsItem, updateItem } from '@/lib/shelf-storage';
   import { addTabToGroup, deleteGroup, moveOutOfGroup } from '@/lib/shelf-actions';
   import { announce } from '@/lib/announce.svelte';
-  import { isTabDrag, TAB_DRAG_TYPE } from '@/lib/drag';
+  import { isTabDrag, LINK_DRAG_TYPE, linkDragData, TAB_DRAG_TYPE } from '@/lib/drag';
   import { openUrls } from '@/lib/open-tabs';
   import { cleanDensity } from '@/lib/density';
   import { useSetting } from '@/lib/settings.svelte';
@@ -192,8 +192,18 @@
       <div class="list" id={panelId}>
         <!-- the same address can be in a group twice, so rows are not keyed by it -->
         {#each rows as { tab, index }, position}
-          <div class="row" class:compact>
-            <a class="grow link" href={tab.url}>
+          <div
+            class="row grab"
+            class:compact
+            role="group"
+            draggable="true"
+            ondragstart={(e) => {
+              e.dataTransfer!.effectAllowed = 'move';
+              e.dataTransfer!.setData('text/plain', tab.url);
+              e.dataTransfer!.setData(LINK_DRAG_TYPE, linkDragData(group.id, index));
+            }}
+          >
+            <a class="grow link" href={tab.url} draggable="false">
               <Favicon url={tab.url} title={tab.title} size={20} />
               <span class="grow">
                 <span class="ellipsis block">{@render marked(tab.title)}</span>
@@ -249,6 +259,7 @@
   .list { margin-top: 6px; }
   .row.compact { padding-block: 2px; }
   .row.compact .meta { display: none; }
+  .row.grab { cursor: grab; }
   .block { display: block; }
   .link { display: flex; align-items: center; gap: 10px; min-width: 0; }
   mark { background: color-mix(in srgb, var(--accent) 25%, transparent); color: inherit; border-radius: 2px; }
