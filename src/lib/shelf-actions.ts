@@ -100,6 +100,7 @@ export async function deleteAnnotation(tabId: string, at: number): Promise<void>
  * saved first, so a failure in between leaves a copy rather than loses the link. Returns what happened.
  */
 export async function addTabToGroup(tabId: string, groupId: string): Promise<'added' | 'duplicate' | 'missing' | 'failed'> {
+  const refocus = planAfterRemoval('tab', [tabId]);
   try {
     const tabs = await stashedTabsItem.getValue();
     let status = 'missing' as 'added' | 'duplicate' | 'missing';
@@ -121,6 +122,7 @@ export async function addTabToGroup(tabId: string, groupId: string): Promise<'ad
     });
     const [first] = removed;
     if (first) {
+      refocus();
       offerUndo(t('undo.moved'), async () => {
         await updateItem(stashedGroupsItem, (groups) => undoMoveToGroup([], groups, groupId, first, at).groups);
         await updateItem(stashedTabsItem, (list) => restoreRemoved(list, removed, tabAddressTaken));

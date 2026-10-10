@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t } from '@/lib/t';
   import { announce } from '@/lib/announce.svelte';
+  import { notifyFailure } from '@/lib/undo.svelte';
   import { openOrSwitch } from '@/lib/open-page';
   import { logError } from '@/lib/error-log';
   import { onKeydown } from '@/lib/reorder';
@@ -23,12 +24,13 @@
     tabMatches,
     tabsCount,
     urlTaken,
+    type StashedGroup,
     type StashedGroupTab,
     type StashedTab,
   } from '@/lib/shelf';
   import { submitKeyLabel } from '@/lib/platform';
   import { stashedGroupsItem, stashedTabsItem, updateItem } from '@/lib/shelf-storage';
-  import { deleteAnnotation, deleteTabs } from '@/lib/shelf-actions';
+  import { addTabToGroup, deleteAnnotation, deleteTabs } from '@/lib/shelf-actions';
   import { openUrls } from '@/lib/open-tabs';
   import { TAB_DRAG_TYPE } from '@/lib/drag';
   import { stored } from '@/lib/stored.svelte';
@@ -163,23 +165,77 @@
   const change = (id: string, fn: (tab: StashedTab) => StashedTab) =>
     updateItem(stashedTabsItem, (list) => list.map((tab) => (tab.id === id ? fn(tab) : tab)));
 
+  /** The text the editor was opened with, to tell an unchanged note from an edited one. */
+  let original = '';
+
   function edit(id: string, at: number | 'new', note: string | undefined) {
     editing = { id, at };
+    original = note ?? '';
     draft = note ?? '';
     error = '';
     if (!opened.includes(id)) opened = [...opened, id];
   }
 
   async function saveNote() {
-    if (!editing) return;
-    const { id, at } = editing;
+    const current = editing;
+    if (!current) return;
+    const { id, at } = current;
+    const text = draft;
     try {
-      await change(id, (tab) => (at === 'new' ? addNote(tab, draft) : setAnnotationNote(tab, at, draft)));
-      editing = null;
+      await change(id, (tab) => (at === 'new' ? addNote(tab, text) : setAnnotationNote(tab, at, text)));
+      // A click on another pencil may have opened a different editor meanwhile: leave that one open.
+      if (editing === current) editing = null;
     } catch (e) {
       void logError('newtab', e);
       error = describeSaveError(e);
     }
+  }
+
+  /**
+   * A click anywhere outside the editor closes it. A changed, non-empty note is saved (the user typed it, so
+   * it is not thrown away); an empty or unchanged one is just closed. Escape and "Cancel" still discard.
+   */
+  function leaveEditor() {
+    if (!editing) return;
+    const keep = draft.trim() !== '' && draft !== original;
+    if (!keep) {
+      editing = null;
+      return;
+    }
+    void saveNote().then(() => {
+      if (!error) announce(t('note.saved'));
+    });
+  }
+
+  $effect(() => {
+    if (!editing) return;
+    const onDown = (event: PointerEvent) => {
+      if (event.target instanceof Element && event.target.closest('.editor')) return;
+      leaveEditor();
+    };
+    window.addEventListener('pointerdown', onDown, true);
+    return () => window.removeEventListener('pointerdown', onDown, true);
+  });
+
+  /** The tab whose "move to a group" list is open. */
+  let moving = $state<string | null>(null);
+
+  $effect(() => {
+    if (moving === null) return;
+    const onDown = (event: PointerEvent) => {
+      if (event.target instanceof Element && event.target.closest('.mover, [data-act="moveToGroup"]')) return;
+      moving = null;
+    };
+    window.addEventListener('pointerdown', onDown, true);
+    return () => window.removeEventListener('pointerdown', onDown, true);
+  });
+
+  async function moveToGroup(tab: StashedTab, group: StashedGroup) {
+    moving = null;
+    const name = group.title || t('common.untitled');
+    const result = await addTabToGroup(tab.id, group.id);
+    if (result === 'added') announce(t('dnd.added', name));
+    else if (result === 'duplicate') notifyFailure(t('dnd.duplicate', name));
   }
 
   const dropAnnotation = (id: string, at: number) => {
@@ -188,6 +244,11 @@
   };
 
   const isEditing = (id: string, at: number | 'new') => editing?.id === id && editing.at === at;
+
+  /** Moves the keyboard focus into the list of groups when it opens (only the first button asks). */
+  const focusFirst = (node: HTMLElement) => {
+    if (node === node.parentElement?.querySelector('button')) node.focus();
+  };
 
   const focusOnMount = (node: HTMLTextAreaElement) => {
     node.focus();
@@ -318,6 +379,19 @@
           >
             <Icon name="pin" size={13} />
           </button>
+          {#if groups.value.length > 0}
+            <button
+              class="icon remove"
+              data-act="moveToGroup"
+              aria-label={t('entry.moveToGroup', label(tab))}
+              aria-expanded={moving === tab.id}
+              aria-controls={`mover-${tab.id}`}
+              title={t('group.moveHere')}
+              onclick={() => (moving = moving === tab.id ? null : tab.id)}
+            >
+              <Icon name="folder" size={13} />
+            </button>
+          {/if}
           <button class="icon remove" data-act="editLink" aria-label={t('entry.editLink', label(tab))} title={t('link.edit')} onclick={() => (linkEditing = tab.id)}>
             <Icon name="link" size={13} />
           </button>
@@ -328,6 +402,26 @@
             <Icon name="x" size={14} />
           </button>
         </div>
+
+        {#if moving === tab.id}
+          <div
+            class="mover"
+            id={`mover-${tab.id}`}
+            role="group"
+            aria-label={t('group.moveTo')}
+            use:onKeydown={(e) => {
+              if (e.key !== 'Escape') return;
+              e.stopPropagation();
+              moving = null;
+              document.querySelector<HTMLElement>(`[data-shelf-id="${tab.id}"] [data-act="moveToGroup"]`)?.focus();
+            }}
+          >
+            <span class="muted">{t('group.moveTo')}</span>
+            {#each groups.value as group (group.id)}
+              <button use:focusFirst onclick={() => void moveToGroup(tab, group)}>{group.title || t('common.untitled')}</button>
+            {/each}
+          </div>
+        {/if}
 
         {#if tab.annotations?.length}
           <button
@@ -413,6 +507,8 @@
   .chip { flex: none; border: 1px solid var(--border-strong); border-radius: 10px; padding: 0 7px; font-size: 11px; }
   .preview { min-width: 0; color: var(--secondary); }
   .quote, .note, .editor { margin: 0 8px 8px 42px; }
+  .mover { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 8px 8px 42px; font-size: 13px; }
+  .mover button { padding: 2px 9px; }
   .quote {
     padding: 2px 8px; border-left: 3px solid var(--accent); max-height: 160px; overflow: auto;
     color: var(--secondary); font-style: italic; white-space: pre-wrap; overflow-wrap: anywhere;

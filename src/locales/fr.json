@@ -130,7 +130,7 @@
     "label": "Note",
     "hint": "$1 pour mettre de côté",
     "stash": "Mettre de côté",
-    "saved": "Mis de côté"
+    "saved": "Note enregistrée"
   },
   "newtab": {
     "title": "Nouvel onglet",
@@ -175,7 +175,9 @@
     "name": "Nom du groupe",
     "rename": "Renommer le groupe",
     "delete": "Supprimer le groupe",
-    "openFound": "Ouvrir les résultats ($1)"
+    "openFound": "Ouvrir les résultats ($1)",
+    "moveHere": "Déplacer dans un groupe",
+    "moveTo": "Déplacer dans le groupe :"
   },
   "stashed": {
     "title": "Onglets mis de côté",
@@ -280,6 +282,7 @@
     "removeAnnotation": "Retirer cette citation ou note : $1",
     "groupRename": "Renommer le groupe : $1",
     "groupDelete": "Supprimer le groupe : $1",
-    "groupOpen": "Ouvrir : $1"
+    "groupOpen": "Ouvrir : $1",
+    "moveToGroup": "Déplacer dans un groupe : $1"
   }
 }

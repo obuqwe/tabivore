@@ -130,7 +130,7 @@
     "label": "Note",
     "hint": "$1 to stash",
     "stash": "Stash",
-    "saved": "Stashed"
+    "saved": "Note saved"
   },
   "newtab": {
     "title": "New tab",
@@ -175,7 +175,9 @@
     "name": "Group name",
     "rename": "Rename group",
     "delete": "Delete group",
-    "openFound": "Open found ($1)"
+    "openFound": "Open found ($1)",
+    "moveHere": "Move to a group",
+    "moveTo": "Move to the group:"
   },
   "stashed": {
     "title": "Stashed tabs",
@@ -280,6 +282,7 @@
     "removeAnnotation": "Remove this quote or note: $1",
     "groupRename": "Rename group: $1",
     "groupDelete": "Delete group: $1",
-    "groupOpen": "Open: $1"
+    "groupOpen": "Open: $1",
+    "moveToGroup": "Move to a group: $1"
   }
 }

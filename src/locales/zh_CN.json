@@ -130,7 +130,7 @@
     "label": "备注",
     "hint": "$1 搁置",
     "stash": "搁置",
-    "saved": "已搁置"
+    "saved": "备注已保存"
   },
   "newtab": {
     "title": "新标签页",
@@ -175,7 +175,9 @@
     "name": "分组名称",
     "rename": "重命名分组",
     "delete": "删除分组",
-    "openFound": "打开找到的（$1）"
+    "openFound": "打开找到的（$1）",
+    "moveHere": "移到分组",
+    "moveTo": "移到分组："
   },
   "stashed": {
     "title": "已搁置的标签页",
@@ -277,6 +279,7 @@
     "removeAnnotation": "删除此引用或备注：$1",
     "groupRename": "重命名分组：$1",
     "groupDelete": "删除分组：$1",
-    "groupOpen": "打开：$1"
+    "groupOpen": "打开：$1",
+    "moveToGroup": "移到分组：$1"
   }
 }

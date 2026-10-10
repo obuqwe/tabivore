@@ -130,7 +130,7 @@
     "label": "Nota",
     "hint": "$1 para apartar",
     "stash": "Apartar",
-    "saved": "Apartado"
+    "saved": "Nota guardada"
   },
   "newtab": {
     "title": "Nueva pestaña",
@@ -175,7 +175,9 @@
     "name": "Nombre del grupo",
     "rename": "Cambiar nombre del grupo",
     "delete": "Eliminar grupo",
-    "openFound": "Abrir encontradas ($1)"
+    "openFound": "Abrir encontradas ($1)",
+    "moveHere": "Mover a un grupo",
+    "moveTo": "Mover al grupo:"
   },
   "stashed": {
     "title": "Pestañas apartadas",
@@ -280,6 +282,7 @@
     "removeAnnotation": "Quitar esta cita o nota: $1",
     "groupRename": "Renombrar grupo: $1",
     "groupDelete": "Eliminar grupo: $1",
-    "groupOpen": "Abrir: $1"
+    "groupOpen": "Abrir: $1",
+    "moveToGroup": "Mover a un grupo: $1"
   }
 }

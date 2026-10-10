@@ -130,7 +130,7 @@
     "label": "メモ",
     "hint": "$1 で保留",
     "stash": "保留",
-    "saved": "保留しました"
+    "saved": "メモを保存しました"
   },
   "newtab": {
     "title": "新しいタブ",
@@ -175,7 +175,9 @@
     "name": "グループ名",
     "rename": "グループ名を変更",
     "delete": "グループを削除",
-    "openFound": "見つかったタブを開く（$1）"
+    "openFound": "見つかったタブを開く（$1）",
+    "moveHere": "グループに移動",
+    "moveTo": "移動先のグループ:"
   },
   "stashed": {
     "title": "保留したタブ",
@@ -277,6 +279,7 @@
     "removeAnnotation": "この引用またはメモを削除: $1",
     "groupRename": "グループ名を変更: $1",
     "groupDelete": "グループを削除: $1",
-    "groupOpen": "開く: $1"
+    "groupOpen": "開く: $1",
+    "moveToGroup": "グループに移動: $1"
   }
 }
