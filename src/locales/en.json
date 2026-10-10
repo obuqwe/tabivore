@@ -227,7 +227,8 @@
     "undo": "Undo",
     "restored": "Restored",
     "moved": "Moved to the group",
-    "movedOut": "Taken out of the group"
+    "movedOut": "Taken out of the group",
+    "linkMoved": "Link moved to the group"
   },
   "bulk": {
     "tools": "Actions on stashed tabs",

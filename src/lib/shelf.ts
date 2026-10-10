@@ -800,5 +800,71 @@ export function undoMoveOutOfGroup(
   };
 }
 
+export type MoveBetweenGroups =
+  | {
+      status: 'moved';
+      groups: StashedGroup[];
+      link: StashedGroupTab;
+      /** Where the link was in the source group, and where it is now at the end of the target. */
+      fromAt: number;
+      toAt: number;
+      /** The source group, when the link was its last one: it is removed with it, and put back by the undo. */
+      removedGroup?: Removed<StashedGroup>;
+    }
+  | { status: 'duplicate' | 'missing' | 'same' };
+
+/**
+ * Move one link of a group to the end of another group. When the target already has the same page (see
+ * isSamePage) nothing changes. A source group left without links is removed.
+ */
+export function moveLinkBetweenGroups(groups: StashedGroup[], fromId: string, at: number, toId: string): MoveBetweenGroups {
+  if (fromId === toId) return { status: 'same' };
+  const fromIndex = groups.findIndex((g) => g.id === fromId);
+  const from = groups[fromIndex];
+  const to = groups.find((g) => g.id === toId);
+  const link = from?.tabs[at];
+  if (!from || !to || !link) return { status: 'missing' };
+  if (to.tabs.some((have) => have.url === link.url || isSamePage(have.url, link.url))) return { status: 'duplicate' };
+
+  const last = from.tabs.length === 1;
+  const next = groups
+    .map((g) => {
+      if (g.id === toId) return { ...g, tabs: [...g.tabs, link] };
+      if (g.id === fromId) return removeGroupTab(g, at);
+      return g;
+    })
+    .filter((g) => !(last && g.id === fromId));
+  return {
+    status: 'moved',
+    groups: next,
+    link,
+    fromAt: at,
+    toAt: to.tabs.length,
+    ...(last ? { removedGroup: { item: from, index: fromIndex } } : {}),
+  };
+}
+
+/** Undo moveLinkBetweenGroups: the link leaves the target and goes back to its place in the source group. */
+export function undoMoveBetweenGroups(
+  groups: StashedGroup[],
+  fromId: string,
+  toId: string,
+  moved: Extract<MoveBetweenGroups, { status: 'moved' }>,
+): StashedGroup[] {
+  const url = moved.link.url;
+  const without = groups.map((g) => {
+    if (g.id !== toId) return g;
+    const index = g.tabs[moved.toAt]?.url === url ? moved.toAt : g.tabs.map((x) => x.url).lastIndexOf(url);
+    return removeGroupTab(g, index);
+  });
+  if (moved.removedGroup) return restoreRemoved(without, [moved.removedGroup]);
+  return without.map((g) => {
+    if (g.id !== fromId) return g;
+    const list = [...g.tabs];
+    list.splice(Math.min(moved.fromAt, list.length), 0, moved.link);
+    return { ...g, tabs: list };
+  });
+}
+
 /** Ids of the tabs that auto-archive put on the shelf and the user did not pin. */
 export const autoArchivedIds = (tabs: StashedTab[]): string[] => tabs.filter((tab) => tab.source === 'auto' && !tab.pinned).map((tab) => tab.id);

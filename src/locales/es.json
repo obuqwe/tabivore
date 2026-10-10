@@ -227,7 +227,8 @@
     "undo": "Deshacer",
     "restored": "Restaurado",
     "moved": "Movido al grupo",
-    "movedOut": "Sacada del grupo"
+    "movedOut": "Sacada del grupo",
+    "linkMoved": "Enlace movido al grupo"
   },
   "bulk": {
     "tools": "Acciones con las pestañas guardadas",

@@ -5,9 +5,9 @@
   import { logError } from '@/lib/error-log';
   import { colorOf, describeSaveError, domainOf, editGroupTab, formatFullDate, formatSavedAt, highlightParts, saveGroup, setPinned, tabsCount, visibleGroupTabs, type StashedGroup, type StashedGroupTab } from '@/lib/shelf';
   import { stashedGroupsItem, updateItem } from '@/lib/shelf-storage';
-  import { addTabToGroup, deleteGroup, moveOutOfGroup } from '@/lib/shelf-actions';
+  import { addTabToGroup, deleteGroup, moveLinkToGroup, moveOutOfGroup } from '@/lib/shelf-actions';
   import { announce } from '@/lib/announce.svelte';
-  import { isTabDrag, LINK_DRAG_TYPE, linkDragData, TAB_DRAG_TYPE } from '@/lib/drag';
+  import { isLinkDrag, isTabDrag, LINK_DRAG_TYPE, linkDragData, parseLinkDrag, TAB_DRAG_TYPE } from '@/lib/drag';
   import { openUrls } from '@/lib/open-tabs';
   import { cleanDensity } from '@/lib/density';
   import { useSetting } from '@/lib/settings.svelte';
@@ -101,6 +101,16 @@
   async function dropTab(event: DragEvent) {
     event.preventDefault();
     over = false;
+    const link = parseLinkDrag(event.dataTransfer?.getData(LINK_DRAG_TYPE));
+    if (link) {
+      // A link dragged out of another open group; dropped on its own group it stays where it is.
+      const name = group.title || t('common.untitled');
+      const result = await moveLinkToGroup(link.groupId, link.index, group.id);
+      if (result === 'moved') announce(t('dnd.added', name));
+      else if (result === 'duplicate') onerror(t('dnd.duplicate', name));
+      else if (result === 'missing') onerror(t('dnd.gone'));
+      return;
+    }
     const id = event.dataTransfer?.getData(TAB_DRAG_TYPE);
     if (!id) return;
     const name = group.title || t('common.untitled');
@@ -142,7 +152,7 @@
   role="presentation"
   onclick={toggleFromCard}
   ondragover={(e) => {
-    if (!isTabDrag(e)) return;
+    if (!isTabDrag(e) && !isLinkDrag(e)) return;
     e.preventDefault();
     over = true;
   }}

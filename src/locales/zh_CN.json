@@ -224,7 +224,8 @@
     "undo": "撤销",
     "restored": "已恢复",
     "moved": "已移入分组",
-    "movedOut": "已移出分组"
+    "movedOut": "已移出分组",
+    "linkMoved": "链接已移到分组"
   },
   "bulk": {
     "tools": "对搁置标签页的操作",

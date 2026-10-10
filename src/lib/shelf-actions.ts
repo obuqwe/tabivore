@@ -4,6 +4,7 @@ import { logError } from './error-log';
 import {
   describeSaveError,
   insertAnnotation,
+  moveLinkBetweenGroups,
   moveTabOutOfGroup,
   moveTabToGroup,
   newId,
@@ -12,6 +13,7 @@ import {
   restoreRemoved,
   tabAddressTaken,
   tabsCount,
+  undoMoveBetweenGroups,
   undoMoveOutOfGroup,
   undoMoveToGroup,
   type Annotation,
@@ -161,6 +163,30 @@ export async function moveOutOfGroup(groupId: string, at: number): Promise<'move
       await updateItem(stashedGroupsItem, (list) => undoMoveOutOfGroup([], list, groupId, plan).groups);
       await updateItem(stashedTabsItem, (list) => undoMoveOutOfGroup(list, [], groupId, plan).tabs);
     });
+    return 'moved';
+  } catch (e) {
+    fail(e);
+    return 'failed';
+  }
+}
+
+/** Move a link from one group to the end of another. Returns what happened; the move can be undone. */
+export async function moveLinkToGroup(
+  fromId: string,
+  at: number,
+  toId: string,
+): Promise<'moved' | 'duplicate' | 'missing' | 'same' | 'failed'> {
+  try {
+    const result: { plan: ReturnType<typeof moveLinkBetweenGroups> } = { plan: { status: 'missing' } };
+    await updateItem(stashedGroupsItem, (list) => {
+      result.plan = moveLinkBetweenGroups(list, fromId, at, toId);
+      return result.plan.status === 'moved' ? result.plan.groups : list;
+    });
+    const moved = result.plan;
+    if (moved.status !== 'moved') return moved.status;
+    offerUndo(t('undo.linkMoved'), () =>
+      updateItem(stashedGroupsItem, (list) => undoMoveBetweenGroups(list, fromId, toId, moved)),
+    );
     return 'moved';
   } catch (e) {
     fail(e);

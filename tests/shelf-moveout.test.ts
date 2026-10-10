@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { moveTabOutOfGroup, undoMoveOutOfGroup, type StashedGroup, type StashedTab } from '../src/lib/shelf';
+import {
+  moveLinkBetweenGroups,
+  moveTabOutOfGroup,
+  undoMoveBetweenGroups,
+  undoMoveOutOfGroup,
+  type StashedGroup,
+  type StashedTab,
+} from '../src/lib/shelf';
 
 const tab = (id: string, url: string): StashedTab => ({ id, url, title: id, savedAt: 1 });
 const group = (id: string, urls: string[]): StashedGroup => ({
@@ -64,5 +71,43 @@ describe('link drag data', () => {
 
   it('rejects data that is not a link drag', () => {
     for (const bad of [undefined, '', 'g-1', 'g-1\nx', 'g-1\n-1', 'g-1\n1.5', '\n2']) expect(parseLinkDrag(bad)).toBeUndefined();
+  });
+});
+
+describe('moveLinkBetweenGroups', () => {
+  const two = () => [group('a', ['https://1.test/', 'https://2.test/']), group('b', ['https://3.test/'])];
+
+  it('appends the link to the target and removes it from the source', () => {
+    const moved = moveLinkBetweenGroups(two(), 'a', 0, 'b');
+    if (moved.status !== 'moved') throw new Error('expected moved');
+    expect(moved.groups.find((g) => g.id === 'a')!.tabs.map((t) => t.url)).toEqual(['https://2.test/']);
+    expect(moved.groups.find((g) => g.id === 'b')!.tabs.map((t) => t.url)).toEqual(['https://3.test/', 'https://1.test/']);
+  });
+
+  it('does nothing for the same group, a duplicate page or a missing link', () => {
+    expect(moveLinkBetweenGroups(two(), 'a', 0, 'a').status).toBe('same');
+    const withTwin = [group('a', ['https://x.test/p?utm_source=n']), group('b', ['https://x.test/p'])];
+    expect(moveLinkBetweenGroups(withTwin, 'a', 0, 'b').status).toBe('duplicate');
+    expect(moveLinkBetweenGroups(two(), 'a', 9, 'b').status).toBe('missing');
+    expect(moveLinkBetweenGroups(two(), 'nope', 0, 'b').status).toBe('missing');
+  });
+
+  it('removes a source group left empty, and the undo restores both groups', () => {
+    const groups = [group('a', ['https://1.test/']), group('b', ['https://3.test/']), group('c', ['https://4.test/'])];
+    const moved = moveLinkBetweenGroups(groups, 'a', 0, 'c');
+    if (moved.status !== 'moved') throw new Error('expected moved');
+    expect(moved.groups.map((g) => g.id)).toEqual(['b', 'c']);
+    const back = undoMoveBetweenGroups(moved.groups, 'a', 'c', moved);
+    expect(back.map((g) => g.id)).toEqual(['a', 'b', 'c']);
+    expect(back.find((g) => g.id === 'c')!.tabs.map((t) => t.url)).toEqual(['https://4.test/']);
+    expect(back.find((g) => g.id === 'a')!.tabs.map((t) => t.url)).toEqual(['https://1.test/']);
+  });
+
+  it('undo puts the link back at its place in the source', () => {
+    const moved = moveLinkBetweenGroups(two(), 'a', 0, 'b');
+    if (moved.status !== 'moved') throw new Error('expected moved');
+    const back = undoMoveBetweenGroups(moved.groups, 'a', 'b', moved);
+    expect(back.find((g) => g.id === 'a')!.tabs.map((t) => t.url)).toEqual(['https://1.test/', 'https://2.test/']);
+    expect(back.find((g) => g.id === 'b')!.tabs.map((t) => t.url)).toEqual(['https://3.test/']);
   });
 });

@@ -227,7 +227,8 @@
     "undo": "Annuler",
     "restored": "Rétabli",
     "moved": "Déplacé dans le groupe",
-    "movedOut": "Sorti du groupe"
+    "movedOut": "Sorti du groupe",
+    "linkMoved": "Lien déplacé dans le groupe"
   },
   "bulk": {
     "tools": "Actions sur les onglets mis de côté",
