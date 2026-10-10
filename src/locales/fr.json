@@ -1,5 +1,5 @@
 {
-  "extDescription": "Balayez en arrière pour fermer un onglet ouvert depuis un lien et revenir à l’onglet d’origine, comme dans Arc.",
+  "extDescription": "Balayez en arrière pour fermer un onglet ouvert depuis un lien. Nouvel onglet avec une étagère de pages, citations et notes.",
   "cmdStashTab": "Mettre de côté l’onglet actuel",
   "cmdStashGroup": "Mettre de côté le groupe de l’onglet actuel",
   "cmdStashTabKeep": "Mettre de côté l’onglet actuel et le garder ouvert",

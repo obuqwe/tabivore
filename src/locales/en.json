@@ -1,5 +1,5 @@
 {
-  "extDescription": "Swipe back closes a tab opened from a link and returns to the one you came from, like in Arc.",
+  "extDescription": "Swipe back to close a tab opened from a link. A new tab page with a shelf for pages, quotes and notes you want to come back to.",
   "cmdStashTab": "Stash the current tab",
   "cmdStashGroup": "Stash the group of the current tab",
   "cmdStashTabKeep": "Stash the current tab and keep it open",
