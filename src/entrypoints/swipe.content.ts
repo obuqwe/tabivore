@@ -2,6 +2,7 @@ import { ClosableCache } from '@/lib/closable';
 import { DEFAULT_GESTURE_CONFIG, SwipeDetector, type GestureUpdate } from '@/lib/gesture';
 import { HINT_COOLDOWN_MS, hintDue, showHint } from '@/lib/hint-toast';
 import { probeHistory } from '@/lib/history';
+import { isHostExcluded } from '@/lib/excluded-host';
 import { SwipeIndicator } from '@/lib/indicator';
 import type { GestureEvent } from '@/lib/gesture-trace';
 import type {
@@ -26,8 +27,9 @@ export default defineContentScript({
     const detector = new SwipeDetector({ ...DEFAULT_GESTURE_CONFIG });
     const indicator = new SwipeIndicator();
 
-    // Asked as soon as the script loads, then cached: a tab never changes whether a link opened it.
-    // Asking only on the first swipe would drop that swipe whenever it ends before the worker replies.
+    // Asked as soon as the settings are known (and only if the swipe is on for this site), then cached: a tab
+    // never changes whether a link opened it. Asking only on the first swipe would drop that swipe whenever
+    // it ends before the worker replies.
     const closable = new ClosableCache(async () => {
       const reply = await chrome.runtime.sendMessage<ContentMessage, QueryClosableResponse>({ type: 'query-closable' });
       hint = reply?.hint;
@@ -47,15 +49,18 @@ export default defineContentScript({
       void chrome.runtime.sendMessage<ContentMessage>({ type: 'gesture-trace', event, detail }).catch(() => {});
     };
 
+    /** The swipe is off, or off for this site: nothing here should bother the worker. */
+    const idleHere = (s: Settings) => !s.enabled || isHostExcluded(location.hostname, s.excludedHosts);
+
     function applySettings(next: Settings) {
       settings = next;
       detector.setConfig({ threshold: next.threshold });
       hintDetector.setConfig({ threshold: next.threshold });
+      // Early ask for the first gesture; also when the swipe is switched on later.
+      if (!idleHere(next) && closable.closable === undefined) void closable.refresh();
     }
     void loadSettings().then(applySettings);
     ctx.onInvalidated(watchSettings(applySettings));
-
-    void closable.refresh();
 
     async function closeTab() {
       const animate = !prefersReducedMotion();
@@ -100,6 +105,7 @@ export default defineContentScript({
     function applyHint(update: GestureUpdate) {
       if (update.phase !== 'triggered' || !hint || !hintDue(lastHint, Date.now(), HINT_COOLDOWN_MS)) return;
       lastHint = Date.now();
+      trace('opened-by-link', 'no'); // a real decision of the swipe, and rate-limited with the hint
       showHint(hint);
     }
 
@@ -113,6 +119,7 @@ export default defineContentScript({
     }
 
     function onWheel(event: WheelEvent) {
+      if (!event.isTrusted) return; // a page must not be able to close its own tab by dispatching wheel events
       if (event.ctrlKey || event.shiftKey) return; // pinch-zoom, mouse horizontal scroll
       const dx = settings.invertDirection ? -event.deltaX : event.deltaX;
       const dy = event.deltaY;
@@ -121,7 +128,7 @@ export default defineContentScript({
       if (!inGesture) {
         // Cheap filter: a gesture can only begin by moving toward the left edge.
         if (!(dx < 0 && -dx > Math.abs(dy))) return;
-        if (!settings.enabled || settings.excludedHosts.includes(location.hostname)) return;
+        if (idleHere(settings)) return;
 
         const probe = probeHistory();
         if (!probe.noBack) {
@@ -183,7 +190,7 @@ export default defineContentScript({
         sendResponse(true);
         return;
       }
-      if (message.type === 'stashed') playStashed();
+      if (message.type === 'stashed') playStashed(message.label);
       if (message.type === 'reveal' && !prefersReducedMotion()) armReveal();
       sendResponse(true); // lets the worker wait until we are armed before it switches tabs
     });

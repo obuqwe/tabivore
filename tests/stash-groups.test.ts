@@ -1,0 +1,178 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { StashedGroup } from '../src/lib/shelf';
+
+const db = vi.hoisted(() => ({
+  groups: [] as unknown[],
+  live: {} as Record<string, number>,
+}));
+
+vi.mock('../src/lib/shelf-storage', () => {
+  const item = (key: 'groups' | 'live') => ({
+    key,
+    getValue: async () => db[key],
+  });
+  return {
+    stashedTabsItem: { key: 'tabs', getValue: async () => [] },
+    stashedGroupsItem: item('groups'),
+    liveGroupsItem: item('live'),
+    updateItem: async (it: { key: 'groups' | 'live' | 'tabs' }, fn: (v: unknown) => unknown) => {
+      if (it.key === 'tabs') return;
+      (db as Record<string, unknown>)[it.key] = fn(db[it.key]);
+    },
+  };
+});
+vi.mock('../src/lib/storage', () => ({ loadSettings: async () => ({ closeAfterStash: false }) }));
+vi.mock('../src/lib/locale-prefs', () => ({ ensureLocale: async () => {} }));
+vi.mock('../src/lib/action', () => ({ syncActionTitle: async () => {} }));
+vi.mock('../src/lib/error-log', () => ({ logError: async () => {} }));
+vi.mock('../src/lib/motion', () => ({ closeDelayAfterStash: () => 0 }));
+
+import { restoreGroup, stashGroup } from '../src/lib/stash';
+
+const saved: StashedGroup = {
+  id: 'g1',
+  title: 'Work',
+  color: 'blue',
+  savedAt: 1,
+  tabs: [
+    { url: 'https://a.example/', title: 'A' },
+    { url: 'chrome://settings', title: 'S' },
+    { url: 'https://b.example/', title: 'B' },
+  ],
+};
+
+type Mock = ReturnType<typeof vi.fn>;
+interface ChromeMock {
+  windows: { getLastFocused: Mock; getAll: Mock; create: Mock; update: Mock };
+  tabs: { create: Mock; remove: Mock; group: Mock; query: Mock; update: Mock };
+  tabGroups: { update: Mock; get: Mock; TAB_GROUP_ID_NONE: number };
+}
+let c: ChromeMock;
+let nextTab: number;
+
+beforeEach(() => {
+  db.groups = [saved];
+  db.live = {};
+  nextTab = 100;
+  c = {
+    windows: {
+      getLastFocused: vi.fn(async () => ({ id: 1, type: 'normal', incognito: false })),
+      getAll: vi.fn(async () => []),
+      create: vi.fn(async () => ({ id: 9, tabs: [{ id: 900 }] })),
+      update: vi.fn(async () => ({})),
+    },
+    tabs: {
+      create: vi.fn(async () => ({ id: nextTab++ })),
+      remove: vi.fn(async () => {}),
+      group: vi.fn(async () => 55),
+      query: vi.fn(async () => []),
+      update: vi.fn(async () => ({})),
+    },
+    tabGroups: { update: vi.fn(async () => ({})), get: vi.fn(), TAB_GROUP_ID_NONE: -1 },
+  };
+  (globalThis as unknown as { chrome: unknown }).chrome = {
+    ...c,
+    action: { setBadgeBackgroundColor: vi.fn(), setBadgeText: vi.fn(), setTitle: vi.fn() },
+    alarms: { clear: vi.fn(async () => true), create: vi.fn(async () => {}) },
+  };
+});
+
+describe('restoreGroup', () => {
+  it('opens only addresses that can be stashed, groups them and remembers the live group', async () => {
+    expect((await restoreGroup('g1')).ok).toBe(true);
+    expect(c.tabs.create).toHaveBeenCalledTimes(2);
+    expect(c.tabs.create.mock.calls.map(([o]) => o.url)).toEqual(['https://a.example/', 'https://b.example/']);
+    expect(c.tabs.group).toHaveBeenCalledWith({ tabIds: [100, 101], createProperties: { windowId: 1 } });
+    expect(c.tabGroups.update).toHaveBeenCalledWith(55, { title: 'Work', color: 'blue' });
+    expect(db.live).toEqual({ g1: 55 });
+  });
+
+  it('does not open into a private window: takes another normal one', async () => {
+    c.windows.getLastFocused.mockResolvedValue({ id: 2, type: 'normal', incognito: true });
+    c.windows.getAll.mockResolvedValue([
+      { id: 2, type: 'normal', incognito: true },
+      { id: 3, type: 'normal', incognito: false, focused: false },
+    ]);
+    expect((await restoreGroup('g1')).ok).toBe(true);
+    expect(c.tabs.create.mock.calls.every(([o]) => o.windowId === 3)).toBe(true);
+  });
+
+  it('opens a new window when there is no ordinary one', async () => {
+    c.windows.getLastFocused.mockResolvedValue({ id: 2, type: 'popup', incognito: false });
+    expect((await restoreGroup('g1')).ok).toBe(true);
+    expect(c.windows.create).toHaveBeenCalledWith(expect.objectContaining({ url: 'https://a.example/', incognito: false }));
+    expect(c.tabs.create).toHaveBeenCalledTimes(1);
+    expect(c.tabs.create.mock.calls[0]![0]).toMatchObject({ url: 'https://b.example/', windowId: 9 });
+    expect(c.tabs.group).toHaveBeenCalledWith({ tabIds: [900, 100], createProperties: { windowId: 9 } });
+  });
+
+  it('closes the tabs it already opened when one cannot be created, and keeps no live link', async () => {
+    c.tabs.create.mockResolvedValueOnce({ id: 100 }).mockRejectedValueOnce(new Error('boom'));
+    const result = await restoreGroup('g1');
+    expect(result.ok).toBe(false);
+    expect(result.error).toBeTruthy();
+    expect(c.tabs.remove).toHaveBeenCalledWith(100);
+    expect(c.tabs.group).not.toHaveBeenCalled();
+    expect(db.live).toEqual({});
+  });
+
+  it('rolls back when grouping fails', async () => {
+    c.tabs.group.mockRejectedValue(new Error('no group'));
+    expect((await restoreGroup('g1')).ok).toBe(false);
+    expect(c.tabs.remove).toHaveBeenCalledTimes(2);
+    expect(db.live).toEqual({});
+  });
+
+  it('brings an already open group forward instead of opening it twice', async () => {
+    db.live = { g1: 7 };
+    c.tabs.query.mockResolvedValue([{ id: 40, windowId: 4 }]);
+    expect((await restoreGroup('g1')).ok).toBe(true);
+    expect(c.tabs.create).not.toHaveBeenCalled();
+    expect(c.tabs.update).toHaveBeenCalledWith(40, { active: true });
+  });
+
+  it('opens it fresh when the live group is gone', async () => {
+    db.live = { g1: 7 };
+    c.tabs.query.mockResolvedValue([]);
+    expect((await restoreGroup('g1')).ok).toBe(true);
+    expect(db.live).toEqual({ g1: 55 });
+  });
+
+  it('says so for a group that was deleted', async () => {
+    db.groups = [];
+    expect((await restoreGroup('g1')).ok).toBe(false);
+  });
+});
+
+describe('stashGroup of a live group', () => {
+  const tab = (id: number, url: string) => ({ id, windowId: 1, url, title: String(id), incognito: false });
+  beforeEach(() => {
+    c.tabGroups.get.mockResolvedValue({ id: 55, windowId: 1, title: 'Work', color: 'blue' });
+    db.live = { g1: 55 };
+  });
+
+  it('keeps the card pinned when stashed again', async () => {
+    db.groups = [{ ...saved, pinned: true }];
+    c.tabs.query.mockResolvedValue([tab(1, 'https://a.example/')]);
+    expect((await stashGroup(55, false)).ok).toBe(true);
+    expect((db.groups as StashedGroup[])[0]).toMatchObject({ id: 'g1', pinned: true });
+  });
+
+  it('drops the live link when every tab of the group was closed', async () => {
+    c.tabs.query.mockImplementation(async (q: { groupId?: number; windowId?: number }) =>
+      q.groupId === 55 ? [tab(1, 'https://a.example/'), tab(2, 'https://b.example/')] : [{ id: 1 }, { id: 2 }, { id: 3 }],
+    );
+    expect((await stashGroup(55, true)).ok).toBe(true);
+    expect(c.tabs.remove).toHaveBeenCalledWith([1, 2]);
+    expect(db.live).toEqual({});
+  });
+
+  it('keeps the live link while tabs that cannot be stashed keep the group open', async () => {
+    c.tabs.query.mockImplementation(async (q: { groupId?: number; windowId?: number }) =>
+      q.groupId === 55 ? [tab(1, 'https://a.example/'), tab(2, 'chrome://settings')] : [{ id: 1 }, { id: 2 }, { id: 3 }],
+    );
+    expect((await stashGroup(55, true)).ok).toBe(true);
+    expect(c.tabs.remove).toHaveBeenCalledWith([1]);
+    expect(db.live).toEqual({ g1: 55 });
+  });
+});

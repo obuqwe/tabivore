@@ -35,6 +35,7 @@ button {
 button.primary { color: #fff; background: #0860d4; border-color: #0860d4; }
 .error { margin: 0; color: light-dark(#b9362d, #ff6a5e); }
 .done { color: #34a853; }
+.warn { color: light-dark(#8a5300, #ffb74d); }
 `;
 
 const WIDTH = 360;
@@ -55,6 +56,8 @@ let current: (() => void) | undefined;
 /** Small card in the page's top-right corner: the selected quote plus a note to stash with it. */
 export function openNoteDialog({ quote, anchor, texts, colorScheme, onsave }: NoteDialogOptions): void {
   current?.();
+  // Where the keyboard was, to give it back when the card goes away.
+  const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
   const host = document.createElement('div');
   const width = Math.min(WIDTH, window.innerWidth - 32);
@@ -67,6 +70,7 @@ export function openNoteDialog({ quote, anchor, texts, colorScheme, onsave }: No
   const card = document.createElement('div');
   card.className = 'card';
   card.setAttribute('role', 'dialog');
+  card.setAttribute('aria-modal', 'true');
   card.setAttribute('aria-label', texts.title);
 
   const title = document.createElement('h3');
@@ -108,8 +112,11 @@ export function openNoteDialog({ quote, anchor, texts, colorScheme, onsave }: No
   note.focus({ preventScroll: true });
 
   const close = () => {
+    const hadFocus = document.activeElement === host;
     host.remove();
     if (current === close) current = undefined;
+    // Only when focus was in the card: if the user clicked elsewhere meanwhile, leave it there.
+    if (hadFocus && previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
   };
   current = close;
 
@@ -133,9 +140,38 @@ export function openNoteDialog({ quote, anchor, texts, colorScheme, onsave }: No
   for (const type of ['keydown', 'keyup', 'keypress'] as const) {
     host.addEventListener(type, (event) => event.stopPropagation());
   }
+  // Typed text is not thrown away by one stray Escape: the first one asks (in the hint line), the second closes.
+  let discardAsked = false;
+  const resetDiscard = () => {
+    if (!discardAsked) return;
+    discardAsked = false;
+    hint.textContent = texts.hint;
+    hint.classList.remove('warn');
+  };
+  note.addEventListener('input', resetDiscard);
   host.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') close();
+    // Escape that ends an IME composition (Japanese, Chinese…) belongs to the IME, not to the dialog.
+    if (event.isComposing || event.keyCode === 229) return;
+    if (event.key === 'Escape') {
+      if (note.value.trim() !== '' && !discardAsked) {
+        discardAsked = true;
+        hint.textContent = texts.discard;
+        hint.classList.add('warn');
+        return;
+      }
+      close();
+    }
     if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) void submit();
+    // aria-modal: keep Tab inside the card instead of letting it wander into the page behind.
+    if (event.key === 'Tab') {
+      const order: HTMLElement[] = [note, cancel, save].filter((el) => !el.disabled);
+      const index = order.indexOf(shadow.activeElement as HTMLElement);
+      const next = event.shiftKey ? index <= 0 : index === order.length - 1;
+      if (next && order.length > 0) {
+        event.preventDefault();
+        order[event.shiftKey ? order.length - 1 : 0]?.focus();
+      }
+    }
   });
 }
 

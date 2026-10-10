@@ -17,12 +17,14 @@
  *             which must get the licence notice of a new family too).
  *   tokens    EVERY token below, solid '#rrggbb' unless said otherwise:
  *     page, card, soft   three surfaces: the page, cards on it, and a tint between the two
- *     border, borderStrong   hairlines and input outlines; '#rrggbb' or 'rgba(r, g, b, a)'
+ *     border, borderStrong   hairlines and input outlines; '#rrggbb' or 'rgba(r, g, b, a)'. borderStrong is the
+ *                        outline of fields and must be 3:1 on page, card and soft (WCAG 1.4.11)
  *     text, secondary, muted   primary / second-level / quiet text. Each must be readable
  *                        (4.5:1) on page, card, soft and under `hover`
  *     hover              'rgba(r, g, b, a)' laid over any surface while it is hovered
- *     accent             links, icon highlights, focus ring; also used as TEXT on page and card (4.5:1)
- *     danger             error text and destructive actions (4.5:1 on page and card)
+ *     accent             links, icon highlights, focus ring; also used as TEXT on page, card, soft and under
+ *                        `hover` (4.5:1, which also gives the 3:1 the focus ring needs)
+ *     danger             error text and destructive actions (4.5:1 on page, card, soft and under `hover`)
  *     accentSolid, onSolid   fill of a primary button and the text on it (4.5:1 together)
  *     avatars            8 pairs for the letter tiles of sites without an icon: bg + fg (4.5:1)
  *   Where a source value fails the contrast test, change ONLY that role by the smallest step
@@ -113,13 +115,13 @@ export const PALETTES: readonly Palette[] = [
       card: '#3b4252', // nord1
       soft: '#353b49', // halfway between nord0 and nord1
       border: 'rgba(216, 222, 233, 0.14)', // nord4
-      borderStrong: 'rgba(216, 222, 233, 0.3)',
+      borderStrong: 'rgba(216, 222, 233, 0.49)', // input outline, 3:1 on page, card and soft (was 0.3 alpha)
       text: '#eceff4', // nord6, Snow Storm
       secondary: '#d8dee9', // nord4
       muted: '#c0c9d8', // adjusted for contrast from #616e88 (nord3 lightened; the Nord originals are too dark to read on nord1)
       hover: 'rgba(216, 222, 233, 0.08)',
-      accent: '#88c0d0', // nord8, Frost
-      danger: '#ed9aa2', // adjusted for contrast from #bf616a (nord11, Aurora; 2.5:1 on nord1)
+      accent: '#95c7d5', // adjusted for contrast from #88c0d0 (nord8, Frost; 4.5:1 under the hover tint)
+      danger: '#f1aeb5', // adjusted for contrast from #bf616a (nord11, Aurora; 2.5:1 on nord1); shifted again for hover contrast
       accentSolid: '#88c0d0', // nord8
       onSolid: '#2e3440', // nord0
       // Aurora and Frost hues: background is the hue at 30% over nord0, text is the hue mixed 75% towards nord6.
@@ -148,13 +150,13 @@ export const PALETTES: readonly Palette[] = [
       card: '#eceff4', // nord6
       soft: '#e8ecf2', // halfway between nord5 and nord6
       border: 'rgba(46, 52, 64, 0.14)', // nord0
-      borderStrong: 'rgba(46, 52, 64, 0.32)',
+      borderStrong: 'rgba(46, 52, 64, 0.56)', // input outline, 3:1 on page, card and soft (was 0.32 alpha)
       text: '#2e3440', // nord0, Polar Night
       secondary: '#434c5e', // nord2
       muted: '#4c566a', // nord3
       hover: 'rgba(46, 52, 64, 0.07)',
-      accent: '#4a6a94', // adjusted for contrast from #5e81ac (nord10, Frost; 3.3:1 on nord5)
-      danger: '#a94650', // adjusted for contrast from #bf616a (nord11, Aurora; 3.4:1 on nord5)
+      accent: '#446288', // adjusted for contrast from #5e81ac (nord10, Frost; 3.3:1 on nord5); shifted again for hover contrast
+      danger: '#9f424b', // adjusted for contrast from #bf616a (nord11, Aurora; 3.4:1 on nord5); shifted again for hover contrast
       accentSolid: '#4a6a94', // adjusted for contrast from #5e81ac (nord10)
       onSolid: '#eceff4', // nord6
       // Aurora and Frost hues: background is the hue at 22% over nord6, text is the hue mixed 75% towards nord0.
@@ -185,7 +187,7 @@ export const PALETTES: readonly Palette[] = [
       card: '#24283b', // the Storm background, as the raised surface (the Night theme's own panels are darker)
       soft: '#1f2231', // halfway between the Night background and the card surface
       border: 'rgba(169, 177, 214, 0.14)', // editor foreground
-      borderStrong: 'rgba(169, 177, 214, 0.3)',
+      borderStrong: 'rgba(169, 177, 214, 0.54)', // input outline, 3:1 on page, card and soft (was 0.3 alpha)
       text: '#c0caf5', // variables, terminal white
       secondary: '#a9b1d6', // editor foreground
       muted: '#9aa5ce', // markdown and HTML text
@@ -220,13 +222,13 @@ export const PALETTES: readonly Palette[] = [
       card: '#292e42', // editor.lineHighlightBackground of the Storm theme JSON
       soft: '#272b3f', // halfway between the Storm background and the card surface
       border: 'rgba(169, 177, 214, 0.14)', // editor foreground
-      borderStrong: 'rgba(169, 177, 214, 0.3)',
+      borderStrong: 'rgba(169, 177, 214, 0.56)', // input outline, 3:1 on page, card and soft (was 0.3 alpha)
       text: '#c0caf5', // variables, terminal white
       secondary: '#a9b1d6', // editor foreground
       muted: '#9aa5ce', // markdown and HTML text
       hover: 'rgba(169, 177, 214, 0.08)',
       accent: '#7aa2f7', // function names, terminal blue
-      danger: '#f7768e', // keywords, terminal red
+      danger: '#f77b93', // adjusted for contrast from #f7768e (keywords, terminal red; 4.5:1 under the hover tint)
       accentSolid: '#7aa2f7', // terminal blue
       onSolid: '#24283b', // editor background
       // Terminal and syntax colors. Background is the hue at 28% over the Storm background, text is the hue mixed 75% towards the variable color #c0caf5.
@@ -255,13 +257,13 @@ export const PALETTES: readonly Palette[] = [
       card: '#d6d8df', // sidebar and panel background of the theme JSON (the palette has no lighter surface)
       soft: '#dee0e6', // halfway between the editor background and the panel background
       border: 'rgba(52, 59, 88, 0.14)', // editor foreground
-      borderStrong: 'rgba(52, 59, 88, 0.32)',
+      borderStrong: 'rgba(52, 59, 88, 0.61)', // input outline, 3:1 on page, card and soft (was 0.32 alpha)
       text: '#343b58', // editor foreground
       secondary: '#40434f', // markdown and HTML text
       muted: '#484c61', // from the theme JSON; README comment grey #6c6e75 is too faint on the panel
       hover: 'rgba(52, 59, 88, 0.07)',
-      accent: '#2959aa', // function names, terminal blue
-      danger: '#8c4351', // keywords, terminal red
+      accent: '#2755a3', // adjusted for contrast from #2959aa (function names, terminal blue; 4.5:1 under the hover tint)
+      danger: '#88414f', // adjusted for contrast from #8c4351 (keywords, terminal red; 4.5:1 under the hover tint)
       accentSolid: '#2959aa', // terminal blue
       onSolid: '#e6e7ed', // editor background
       // Terminal and syntax colors. Background is the hue at 22% over the editor background, text is the hue mixed 75% towards the editor foreground #343b58.
@@ -291,13 +293,13 @@ export const PALETTES: readonly Palette[] = [
       card: '#e6e9ef', // mantle
       soft: '#ebedf2', // halfway between base and mantle
       border: 'rgba(76, 79, 105, 0.14)', // text
-      borderStrong: 'rgba(76, 79, 105, 0.32)',
+      borderStrong: 'rgba(76, 79, 105, 0.66)', // input outline, 3:1 on page, card and soft (was 0.32 alpha)
       text: '#4c4f69', // text
       secondary: '#595c73', // subtext1; darkened from #5c5f77 to stay above muted
       muted: '#5f6175', // adjusted for contrast from #6c6f85 (subtext0)
       hover: 'rgba(76, 79, 105, 0.07)',
-      accent: '#0e5bf4', // adjusted for contrast from #1e66f5 (blue)
-      danger: '#d00f38', // adjusted for contrast from #d20f39 (red)
+      accent: '#0d55e3', // adjusted for contrast from #1e66f5 (blue); shifted again for hover contrast
+      danger: '#c40e35', // adjusted for contrast from #d20f39 (red); shifted again for hover contrast
       accentSolid: '#1862f5', // adjusted for contrast from #1e66f5 (blue)
       onSolid: '#eff1f5', // base
       // Catppuccin accents. Background is the hue at 20% over base, text is the hue mixed 75% towards text.
@@ -326,13 +328,13 @@ export const PALETTES: readonly Palette[] = [
       card: '#414559', // surface0
       soft: '#393d50', // halfway between base and surface0
       border: 'rgba(198, 208, 245, 0.14)', // text
-      borderStrong: 'rgba(198, 208, 245, 0.3)',
+      borderStrong: 'rgba(198, 208, 245, 0.56)', // input outline, 3:1 on page, card and soft (was 0.3 alpha)
       text: '#c6d0f5', // text
       secondary: '#bcc5e5', // adjusted for contrast from #b5bfe2 (subtext1); lightened from #bac3e4 to stay above muted
       muted: '#bdc3db', // adjusted for contrast from #a5adce (subtext0)
       hover: 'rgba(198, 208, 245, 0.08)',
-      accent: '#98b3f0', // adjusted for contrast from #8caaee (blue)
-      danger: '#ed9fa0', // adjusted for contrast from #e78284 (red)
+      accent: '#aec3f3', // adjusted for contrast from #8caaee (blue); shifted again for hover contrast
+      danger: '#f1b4b5', // adjusted for contrast from #e78284 (red); shifted again for hover contrast
       accentSolid: '#8caaee', // blue
       onSolid: '#303446', // base
       // Catppuccin accents. Background is the hue at 24% over base, text is the hue mixed 75% towards text.
@@ -361,13 +363,13 @@ export const PALETTES: readonly Palette[] = [
       card: '#363a4f', // surface0
       soft: '#2d3145', // halfway between base and surface0
       border: 'rgba(202, 211, 245, 0.14)', // text
-      borderStrong: 'rgba(202, 211, 245, 0.3)',
+      borderStrong: 'rgba(202, 211, 245, 0.49)', // input outline, 3:1 on page, card and soft (was 0.3 alpha)
       text: '#cad3f5', // text
       secondary: '#b8c0e0', // subtext1
       muted: '#acb4cf', // adjusted for contrast from #a5adcb (subtext0)
       hover: 'rgba(202, 211, 245, 0.08)',
-      accent: '#8aadf4', // blue
-      danger: '#ed8796', // red
+      accent: '#96b5f5', // adjusted for contrast from #8aadf4 (blue; 4.5:1 under the hover tint)
+      danger: '#f19fab', // adjusted for contrast from #ed8796 (red; 4.5:1 under the hover tint)
       accentSolid: '#8aadf4', // blue
       onSolid: '#24273a', // base
       // Catppuccin accents. Background is the hue at 30% over base, text is the hue mixed 75% towards text.
@@ -396,13 +398,13 @@ export const PALETTES: readonly Palette[] = [
       card: '#313244', // surface0
       soft: '#282839', // halfway between base and surface0
       border: 'rgba(205, 214, 244, 0.14)', // text
-      borderStrong: 'rgba(205, 214, 244, 0.3)',
+      borderStrong: 'rgba(205, 214, 244, 0.46)', // input outline, 3:1 on page, card and soft (was 0.3 alpha)
       text: '#cdd6f4', // text
       secondary: '#bac2de', // subtext1
       muted: '#a6adc8', // subtext0
       hover: 'rgba(205, 214, 244, 0.08)',
       accent: '#89b4fa', // blue
-      danger: '#f38ba8', // red
+      danger: '#f38daa', // adjusted for contrast from #f38ba8 (red; 4.5:1 under the hover tint)
       accentSolid: '#89b4fa', // blue
       onSolid: '#1e1e2e', // base
       // Catppuccin accents. Background is the hue at 30% over base, text is the hue mixed 75% towards text.
@@ -432,13 +434,13 @@ export const PALETTES: readonly Palette[] = [
       card: '#073642', // base02, background highlights
       soft: '#04313c', // halfway between base03 and base02
       border: 'rgba(147, 161, 161, 0.14)', // base1
-      borderStrong: 'rgba(147, 161, 161, 0.3)',
+      borderStrong: 'rgba(147, 161, 161, 0.68)', // input outline, 3:1 on page, card and soft (was 0.3 alpha)
       text: '#fdf6e3', // base3, the lightest mono tone
       secondary: '#eee8d5', // base2
       muted: '#98a5a5', // adjusted for contrast from #93a1a1 (base1, emphasized content (the usual body text base0 is too faint on base02))
       hover: 'rgba(147, 161, 161, 0.08)',
-      accent: '#479fde', // adjusted for contrast from #268bd2 (blue)
-      danger: '#e87674', // adjusted for contrast from #dc322f (red)
+      accent: '#5baae2', // adjusted for contrast from #268bd2 (blue); shifted again for hover contrast
+      danger: '#eb8685', // adjusted for contrast from #dc322f (red); shifted again for hover contrast
       accentSolid: '#2f93d9', // adjusted for contrast from #268bd2 (blue)
       onSolid: '#002b36', // base03
       // Solarized accents. Background is the hue at 30% over base03, text is the hue mixed 75% towards base2.
@@ -467,13 +469,13 @@ export const PALETTES: readonly Palette[] = [
       card: '#eee8d5', // base2, background highlights (the palette has no lighter surface)
       soft: '#f6efdc', // halfway between base3 and base2
       border: 'rgba(7, 54, 66, 0.14)', // base02
-      borderStrong: 'rgba(7, 54, 66, 0.32)',
+      borderStrong: 'rgba(7, 54, 66, 0.54)', // input outline, 3:1 on page, card and soft (was 0.32 alpha)
       text: '#002b36', // base03
       secondary: '#073642', // base02 (the usual body text base00 is too faint on base2)
       muted: '#50646b', // adjusted for contrast from #586e75 (base01, emphasized content)
       hover: 'rgba(7, 54, 66, 0.07)',
-      accent: '#1e6da5', // adjusted for contrast from #268bd2 (blue)
-      danger: '#ca2522', // adjusted for contrast from #dc322f (red)
+      accent: '#1c6599', // adjusted for contrast from #268bd2 (blue); shifted again for hover contrast
+      danger: '#ba221f', // adjusted for contrast from #dc322f (red); shifted again for hover contrast
       accentSolid: '#2076b3', // adjusted for contrast from #268bd2 (blue)
       onSolid: '#fdf6e3', // base3
       // Solarized accents. Background is the hue at 22% over base3, text is the hue mixed 75% towards base02.
@@ -504,13 +506,13 @@ export const PALETTES: readonly Palette[] = [
       card: '#3c3836', // dark1
       soft: '#32302f', // halfway between dark0 and dark1
       border: 'rgba(213, 196, 161, 0.14)', // light2
-      borderStrong: 'rgba(213, 196, 161, 0.3)',
+      borderStrong: 'rgba(213, 196, 161, 0.53)', // input outline, 3:1 on page, card and soft (was 0.3 alpha)
       text: '#ebdbb2', // light1 (fg1)
       secondary: '#d5c4a1', // light2 (fg2)
       muted: '#bdaf94', // adjusted for contrast from #bdae93 (light3 (fg3))
       hover: 'rgba(213, 196, 161, 0.08)',
-      accent: '#88a99c', // adjusted for contrast from #83a598 (bright blue)
-      danger: '#fc7b6c', // adjusted for contrast from #fb4934 (bright red)
+      accent: '#9bb7ac', // adjusted for contrast from #83a598 (bright blue); shifted again for hover contrast
+      danger: '#fd9386', // adjusted for contrast from #fb4934 (bright red); shifted again for hover contrast
       accentSolid: '#83a598', // bright blue
       onSolid: '#282828', // dark0
       // Gruvbox bright colors. Background is the hue at 30% over dark0, text is the hue mixed 75% towards light1.
@@ -539,12 +541,12 @@ export const PALETTES: readonly Palette[] = [
       card: '#ebdbb2', // light1 (the palette has no lighter surface)
       soft: '#f3e6bd', // halfway between light0 and light1
       border: 'rgba(60, 56, 54, 0.14)', // dark1
-      borderStrong: 'rgba(60, 56, 54, 0.32)',
+      borderStrong: 'rgba(60, 56, 54, 0.59)', // input outline, 3:1 on page, card and soft (was 0.32 alpha)
       text: '#3c3836', // dark1 (fg1)
       secondary: '#504945', // dark2 (fg2)
       muted: '#625851', // adjusted for contrast from #665c54 (dark3 (fg3))
       hover: 'rgba(60, 56, 54, 0.07)',
-      accent: '#076678', // faded blue
+      accent: '#076374', // adjusted for contrast from #076678 (faded blue; 4.5:1 under the hover tint)
       danger: '#9d0006', // faded red
       accentSolid: '#076678', // faded blue
       onSolid: '#fbf1c7', // light0

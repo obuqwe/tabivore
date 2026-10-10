@@ -1,4 +1,5 @@
-import { backupFileName, buildBackup, mergeBackup, parseBackup, type BackupData } from './backup';
+import type { WxtStorageItem } from '@wxt-dev/storage';
+import { backupFileName, buildBackup, mergeDismissed, mergeGroups, mergeSites, mergeTabs, parseBackup, type BackupData } from './backup';
 import {
   dismissedSuggestionsItem,
   sitesItem,
@@ -6,7 +7,7 @@ import {
   stashedTabsItem,
   updateItem,
 } from './shelf-storage';
-import { DEFAULT_SETTINGS, loadSettings, updateSettings } from './storage';
+import { DEFAULT_SETTINGS, loadSettings, updateSettings, type Settings } from './storage';
 
 export type ImportMode = 'merge' | 'replace';
 
@@ -36,24 +37,43 @@ export async function downloadBackup(): Promise<void> {
 }
 
 /**
- * Write the file's data. All or nothing: if a write is refused (storage full), what was
- * already written is put back, so a failed import leaves the data as it was.
+ * Write the file's data. All or nothing: if a write is refused (storage full), what was already written is
+ * put back, so a failed import leaves the data as it was. Each list is read, merged and written under its
+ * own lock (a stash from a hotkey meanwhile is kept, not overwritten by an older copy). Data first, then
+ * the settings, which are the last write and so need no rollback of their own.
  */
 export async function applyImport(incoming: BackupData, mode: ImportMode): Promise<void> {
-  const before = await readAll();
-  const next = mode === 'merge' ? mergeBackup(before, incoming) : incoming;
-  const done: (() => Promise<void>)[] = [];
+  const rollback: (() => Promise<void>)[] = [];
+
+  async function write<T>(item: WxtStorageItem<T, Record<string, unknown>>, combine: (current: T) => T): Promise<void> {
+    let before: { value: T } | undefined;
+    await updateItem(item, (current) => {
+      before = { value: current };
+      return combine(current);
+    });
+    const saved = before;
+    if (saved) rollback.push(() => updateItem(item, () => saved.value, { skipRoomCheck: true }));
+  }
+
+  const merge = mode === 'merge';
+  const settingsBefore = await loadSettings();
   try {
-    await updateItem(sitesItem, () => next.sites);
-    done.push(() => sitesItem.setValue(before.sites));
-    await updateItem(stashedTabsItem, () => next.stashedTabs);
-    done.push(() => stashedTabsItem.setValue(before.stashedTabs));
-    await updateItem(stashedGroupsItem, () => next.stashedGroups);
-    done.push(() => stashedGroupsItem.setValue(before.stashedGroups));
-    await updateItem(dismissedSuggestionsItem, () => next.dismissedSuggestions);
-    if (mode === 'replace') await updateSettings(next.settings);
+    await write(sitesItem, (cur) => (merge ? mergeSites(cur, incoming.sites) : incoming.sites));
+    await write(stashedTabsItem, (cur) => (merge ? mergeTabs(cur, incoming.stashedTabs) : incoming.stashedTabs));
+    await write(stashedGroupsItem, (cur) => (merge ? mergeGroups(cur, incoming.stashedGroups) : incoming.stashedGroups));
+    await write(dismissedSuggestionsItem, (cur) => (merge ? mergeDismissed(cur, incoming.dismissedSuggestions) : incoming.dismissedSuggestions));
+    if (!merge) {
+      const patch = incoming.settings as Partial<Settings>;
+      try {
+        await updateSettings(patch);
+      } catch (error) {
+        // a single write: nothing of the settings is written; restore the keys in case it was
+        await updateSettings(Object.fromEntries(Object.keys(patch).map((k) => [k, settingsBefore[k as keyof Settings]])) as Partial<Settings>).catch(() => {});
+        throw error;
+      }
+    }
   } catch (error) {
-    for (const undo of done.reverse()) await undo().catch(() => {});
+    for (const undo of rollback.reverse()) await undo().catch(() => {});
     throw error;
   }
 }

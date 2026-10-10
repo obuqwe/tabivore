@@ -8,16 +8,17 @@
   --card: light-dark(#ffffff, #2a2a2d);
   --soft: light-dark(#f6f5f1, #232325);
   --border: light-dark(rgba(0, 0, 0, 0.1), rgba(255, 255, 255, 0.12));
-  --border-strong: light-dark(rgba(0, 0, 0, 0.22), rgba(255, 255, 255, 0.28));
+  /* outlines of fields and buttons: 3:1 or more on page, card and soft (WCAG 1.4.11) */
+  --border-strong: light-dark(rgba(0, 0, 0, 0.44), rgba(255, 255, 255, 0.35));
   --text: light-dark(#1d1d1f, #f5f5f7);
   --secondary: light-dark(#5f5f65, #b4b4ba);
   /* 4.5:1 or more on every surface (page, card, soft, hover), in both themes */
-  --muted: light-dark(#606066, #9a9aa0);
+  --muted: light-dark(#606066, #a3a3a9);
   --hover: light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.07));
-  --accent: light-dark(#0860d4, #4d9bff);
-  --danger: light-dark(#b9362d, #ff6a5e);
+  --accent: light-dark(#0860d4, #5fa5ff);
+  --danger: light-dark(#b9362d, #ff7c71);
   /* Filled buttons: text and fill pass 4.5:1 together in both themes (white on the dark-theme accent does not). */
-  --accent-solid: light-dark(#0860d4, #4d9bff);
+  --accent-solid: light-dark(#0860d4, #5fa5ff);
   --on-solid: light-dark(#ffffff, #0b0b0d);
   --av0-bg: light-dark(#fceaea, #791f1f); --av0-fg: light-dark(#791f1f, #f7c1c1);
   --av1-bg: light-dark(#f1efe8, #444441); --av1-fg: light-dark(#2c2c2a, #d3d1c7);

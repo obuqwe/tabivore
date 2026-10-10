@@ -230,7 +230,7 @@ describe('importing backup files from older versions', () => {
     const tabs = await shelf.stashedTabsItem.getValue();
     expect(tabs.map((t) => t.id).sort()).toEqual(['a', 'b', 'c', 'old']);
     expect(tabs.find((t) => t.id === 'old')?.annotations).toEqual([{ quote: 'legacy' }]);
-    expect(tabs[0]!.id).toBe('old'); // newest first
+    expect(tabs.map((t) => t.id)).toEqual(['c', 'b', 'a', 'old']); // the file's new tabs on top (newest first); yours keep their place
     expect((await shelf.stashedGroupsItem.getValue()).map((g) => [g.id, g.title])).toEqual([['g', 'G'], ['og', '']]);
     expect(await shelf.dismissedSuggestionsItem.getValue()).toEqual(['x.com']);
     expect((await storage.loadSettings()).language).toBe('ru');

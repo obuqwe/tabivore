@@ -61,10 +61,13 @@ export const GROUP_COLORS = {
 export type GroupColor = keyof typeof GROUP_COLORS;
 
 export function isGroupColor(color: string): color is GroupColor {
-  return color in GROUP_COLORS;
+  return Object.hasOwn(GROUP_COLORS, color);
 }
 
 export const colorOf = (color: string): string => (isGroupColor(color) ? GROUP_COLORS[color] : GROUP_COLORS.grey);
+
+/** The longest title kept for a group or a link. */
+export const GROUP_TITLE_MAX = 500;
 
 export const newId = (): string => crypto.randomUUID();
 
@@ -78,29 +81,123 @@ export function domainOf(url: string): string {
   }
 }
 
-/** "github.com" -> "https://github.com/"; undefined when the input is not a web address. */
-export function normalizeUrl(input: string): string | undefined {
+/** The first part of a text that names a scheme ("https", "file", "mailto"), unless it is "host:port". */
+function explicitScheme(text: string): string | undefined {
+  const match = /^([a-z][a-z0-9+.-]*):(.*)$/is.exec(text);
+  if (!match) return undefined;
+  const [, scheme, rest] = match as unknown as [string, string, string];
+  if (!rest.startsWith('//') && /^\d+([/?#]|$)/.test(rest)) return undefined; // "localhost:3000", "intranet:8080/x"
+  return scheme.toLowerCase();
+}
+
+/**
+ * File extensions that are also country domains (README.md, main.py, run.sh, lib.rs) or that no domain
+ * can have (index.html, notes.txt). "name.ext" typed without a scheme is a file name, not a web address;
+ * a Moldovan or Paraguayan site is written with https:// (or picked from the history).
+ */
+const FILE_EXTENSIONS = new Set(
+  (
+    'md py sh rs pl rb js jsx mjs cjs ts tsx json txt yml yaml toml html htm css scss xml csv log ini cfg conf lock ' +
+    'zip gz tar tgz bz2 xz rar pdf png jpg jpeg gif svg webp ico mp3 mp4 mov avi mkv wav doc docx xls xlsx ppt pptx ' +
+    'exe dmg msi bat ps1 vue svelte java kt swift php sql env cc cpp hs lua ex exs'
+  ).split(' '),
+);
+
+const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/;
+
+/** An address typed or pasted: its scheme as written (or undefined) and the parsed URL, when it is one. */
+function parseTyped(input: string, schemes: readonly string[]): URL | undefined {
   const text = input.trim();
-  if (!text) return undefined;
-  const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(text) ? text : `https://${text}`;
+  if (!text || /[\u0000-\u001f]/.test(text)) return undefined;
+  const scheme = explicitScheme(text);
+  const explicit = scheme !== undefined && text.slice(scheme.length + 1).startsWith('//');
+  if (scheme !== undefined && !explicit) return undefined; // mailto:, about:blank, javascript: ...
+  let url: URL;
   try {
-    const url = new URL(withScheme);
-    const webLike = /^https?:$/.test(url.protocol) && (url.hostname.includes('.') || url.hostname === 'localhost');
-    return webLike ? url.href : undefined;
+    url = new URL(explicit ? text : `http://${text}`);
   } catch {
     return undefined;
   }
+  if (explicit) {
+    if (!schemes.includes(url.protocol.slice(0, -1))) return undefined;
+    if (url.protocol === 'file:') return url;
+    if (!url.hostname) return undefined;
+    url.username = '';
+    url.password = '';
+    return url;
+  }
+
+  // No scheme: only something that is clearly a host counts, so "hello" or "main.py" are not addresses.
+  if (/\s/.test(text)) return undefined;
+  const authority = /^[^/?#]*/.exec(text)![0];
+  if (authority.includes('@')) return undefined; // looks like an e-mail address
+  const host = url.hostname;
+  const label = host.split('.').at(-1)!;
+  const local = host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local');
+  const ipv4 = IPV4.test(host) && IPV4.test(authority.replace(/:\d+$/, ''));
+  const ipv6 = host.startsWith('[');
+  const named = host.includes('.') && /^([a-z]{2,}|xn--[a-z0-9-]+)$/.test(label) && !FILE_EXTENSIONS.has(label);
+  if (!(local || ipv4 || ipv6 || named)) return undefined;
+  // Local names and addresses are rarely served over TLS; everything else is https.
+  if (!(local || ipv4 || ipv6)) url.protocol = 'https:';
+  return url;
+}
+
+/**
+ * "github.com" -> "https://github.com/"; undefined when the input is not a web address (http or https).
+ * Local names ("localhost:3000", "192.168.0.1", "[::1]", "nas.local") get http://, other bare hosts https://.
+ * A single-label host is accepted only with an explicit scheme ("http://intranet/"); credentials in the
+ * address ("user:pw@host") are dropped; a bare name with a file extension ("README.md") is not an address.
+ */
+export function normalizeUrl(input: string): string | undefined {
+  return parseTyped(input, ['http', 'https'])?.href;
+}
+
+/**
+ * The address of a link kept on the shelf: like normalizeUrl, and also file:// and ftp:// (what isStashableUrl allows).
+ */
+export function normalizeLinkUrl(input: string): string | undefined {
+  return parseTyped(input, ['http', 'https', 'file', 'ftp'])?.href;
 }
 
 /** Should the search box navigate to this text instead of searching for it? */
 export function looksLikeUrl(input: string): boolean {
+  return !/\s/.test(input.trim()) && normalizeUrl(input) !== undefined;
+}
+
+/** What the search box does with a text: open a web address, open a browser page, refuse, or search. */
+export type SearchTarget =
+  | { kind: 'web'; url: string }
+  | { kind: 'browser'; url: string }
+  | { kind: 'blocked' }
+  | { kind: 'search'; text: string };
+
+/** Pages the browser itself shows: opened through the tabs API, never sent to a search engine. */
+const BROWSER_SCHEMES = new Set(['file', 'ftp', 'chrome', 'about', 'edge', 'brave', 'chrome-extension', 'view-source']);
+/** Schemes that are never opened from the search box (scripts, mail handlers). */
+const REFUSED_SCHEMES = new Set(['javascript', 'data', 'vbscript', 'blob', 'filesystem', 'mailto', 'tel']);
+
+/**
+ * A text with an explicit scheme other than http(s) is not a query for a search engine: file:// and
+ * chrome:// are opened through the tabs API, scripts and the like are refused. Search operators
+ * ("site:example.com") have no "//" and stay searches.
+ */
+export function searchTarget(input: string): SearchTarget {
   const text = input.trim();
-  if (!text || /\s/.test(text)) return false;
-  return (
-    /^[a-z][a-z0-9+.-]*:\/\//i.test(text) ||
-    /^localhost(:\d+)?(\/.*)?$/i.test(text) ||
-    /^[^\s/]+\.[a-z]{2,}(:\d+)?(\/.*)?$/i.test(text)
-  );
+  if (!text || /\s/.test(text)) return { kind: 'search', text };
+  const web = normalizeUrl(text);
+  if (web) return { kind: 'web', url: web };
+  const scheme = explicitScheme(text);
+  if (scheme === undefined) return { kind: 'search', text };
+  const slashes = text.slice(scheme.length + 1).startsWith('//');
+  if (BROWSER_SCHEMES.has(scheme)) {
+    try {
+      return { kind: 'browser', url: new URL(text).href };
+    } catch {
+      return { kind: 'blocked' };
+    }
+  }
+  return slashes || REFUSED_SCHEMES.has(scheme) ? { kind: 'blocked' } : { kind: 'search', text };
 }
 
 /** Move the item at `from` so it ends up at index `to`. Returns a new list. */
@@ -145,15 +242,43 @@ export function addStashedTab(list: StashedTab[], tab: StashedTab): StashedTab[]
   const annotations = (tab.annotations ?? []).reduce(addAnnotation, previous?.annotations ?? []);
   const { annotations: _own, ...rest } = tab;
   const pinned = tab.pinned || previous?.pinned;
-  const merged: StashedTab = { ...rest, ...(annotations.length ? { annotations } : {}), ...(pinned ? { pinned: true } : {}) };
+  // A page the user put here by hand stays theirs: auto-archive meeting it again does not make it an
+  // auto entry ("clear auto-archive" would take its notes). The user's own stash of an auto entry claims it.
+  const { source: _source, ...withoutSource } = rest;
+  const source = tab.source === 'auto' && (!previous || previous.source === 'auto') ? ({ source: 'auto' } as const) : {};
+  const merged: StashedTab = { ...withoutSource, ...source, ...(annotations.length ? { annotations } : {}), ...(pinned ? { pinned: true } : {}) };
   return [merged, ...list.filter((t) => t.url !== tab.url)];
 }
 
-/** Set (or, empty, remove) the note of one annotation; an annotation left with nothing is dropped. */
-export function setAnnotationNote(tab: StashedTab, index: number, note: string | undefined): StashedTab {
+const sameAnnotation = (a: Annotation, b: Annotation): boolean => a.quote === b.quote && a.note === b.note;
+
+/**
+ * Where an annotation is now. The list can change between a click and the write (another tab, a restore), so
+ * with `expected` the annotation at `index` must be that one; if it is not, the one with that content is
+ * found, and -1 means it is gone. Without `expected` the position alone counts (-1 outside the list).
+ */
+export function resolveAnnotationIndex(tab: StashedTab, index: number, expected?: Annotation): number {
+  const list = tab.annotations ?? [];
+  if (expected === undefined) return index >= 0 && index < list.length ? index : -1;
+  if (list[index] && sameAnnotation(list[index]!, expected)) return index;
+  let best = -1;
+  list.forEach((a, i) => {
+    if (sameAnnotation(a, expected) && (best === -1 || Math.abs(i - index) < Math.abs(best - index))) best = i;
+  });
+  return best;
+}
+
+/**
+ * Set (or, empty, remove) the note of one annotation; an annotation left with nothing is dropped.
+ * With `expected` (the annotation as the user saw it) a moved one is found by its content, and when it is
+ * gone the same tab object comes back, which tells the caller nothing was changed.
+ */
+export function setAnnotationNote(tab: StashedTab, index: number, note: string | undefined, expected?: Annotation): StashedTab {
+  const target = expected === undefined ? index : resolveAnnotationIndex(tab, index, expected);
+  if (expected !== undefined && target === -1) return tab;
   const kept = clip(note, NOTE_MAX);
   const annotations = (tab.annotations ?? []).flatMap((a, i) => {
-    if (i !== index) return [a];
+    if (i !== target) return [a];
     const { note: _old, ...rest } = a;
     const next: Annotation = kept ? { ...rest, note: kept } : rest;
     return next.quote || next.note ? [next] : [];
@@ -168,9 +293,11 @@ export function addNote(tab: StashedTab, note: string | undefined): StashedTab {
   return kept ? { ...tab, annotations: [...(tab.annotations ?? []), { note: kept }].slice(-MAX_ANNOTATIONS) } : tab;
 }
 
-/** Drop one annotation. */
-export function removeAnnotation(tab: StashedTab, index: number): StashedTab {
-  const annotations = (tab.annotations ?? []).filter((_, i) => i !== index);
+/** Drop one annotation (see setAnnotationNote for `expected`; the same tab object when nothing was found). */
+export function removeAnnotation(tab: StashedTab, index: number, expected?: Annotation): StashedTab {
+  const target = expected === undefined ? index : resolveAnnotationIndex(tab, index, expected);
+  if (expected !== undefined && target === -1) return tab;
+  const annotations = (tab.annotations ?? []).filter((_, i) => i !== target);
   const { annotations: _gone, ...rest } = tab;
   return annotations.length ? { ...rest, annotations } : rest;
 }
@@ -200,10 +327,36 @@ export const urlTaken = (list: StashedTab[], id: string, url: string): boolean =
 export const editStashedTab = (list: StashedTab[], id: string, link: StashedGroupTab): StashedTab[] =>
   list.map((t) => (t.id === id ? { ...t, ...link } : t));
 
-/** Change the address and name of one tab of a group (tabs have no ids, so by position). */
-export function editGroupTab(group: StashedGroup, index: number, link: StashedGroupTab): StashedGroup {
-  if (index < 0 || index >= group.tabs.length) return group;
-  return { ...group, tabs: group.tabs.map((tab, i) => (i === index ? link : tab)) };
+/**
+ * Where a link of a group is now. Links have no ids, so a position is all a click knows; with `expectedUrl`
+ * the link at `at` must have that address, else the nearest link with it is taken, and -1 means it is gone.
+ * Without `expectedUrl` the position alone counts (-1 outside the group).
+ */
+export function resolveLinkIndex(tabs: StashedGroupTab[], at: number, expectedUrl?: string): number {
+  if (expectedUrl === undefined) return at >= 0 && at < tabs.length ? at : -1;
+  if (tabs[at]?.url === expectedUrl) return at;
+  let best = -1;
+  tabs.forEach((tab, i) => {
+    if (tab.url === expectedUrl && (best === -1 || Math.abs(i - at) < Math.abs(best - at))) best = i;
+  });
+  return best;
+}
+
+/**
+ * Change the address and name of one tab of a group (tabs have no ids, so by position; `expectedUrl` is the
+ * address the user saw there). The same group object comes back when no such link is found.
+ */
+export function editGroupTab(group: StashedGroup, index: number, link: StashedGroupTab, expectedUrl?: string): StashedGroup {
+  const at = resolveLinkIndex(group.tabs, index, expectedUrl);
+  if (at === -1) return group;
+  return { ...group, tabs: group.tabs.map((tab, i) => (i === at ? link : tab)) };
+}
+
+/** Change only the title of the group with this id; the same list when there is no such group or nothing changes. */
+export function renameGroup(list: StashedGroup[], id: string, title: string): StashedGroup[] {
+  const next = title.trim().slice(0, GROUP_TITLE_MAX);
+  if (!list.some((g) => g.id === id && g.title !== next)) return list;
+  return list.map((g) => (g.id === id ? { ...g, title: next } : g));
 }
 
 export const removeById = <T extends { id: string }>(list: T[], id: string): T[] => list.filter((item) => item.id !== id);
@@ -233,7 +386,7 @@ export function countBookmarks(node: TreeNode): number {
 }
 
 /** Tabs that can be saved by URL; chrome://, extension and blank pages cannot. */
-export const isStashableUrl = (url: string | undefined): url is string => !!url && /^(https?|file|ftp):/i.test(url);
+export const isStashableUrl = (url: string | undefined): url is string => !!url && /^(https?|file|ftp):\/\//i.test(url);
 
 export interface TopSite {
   url: string;
@@ -556,6 +709,9 @@ export const archiveAfterOptions = (): { hours: number; label: string }[] => [
   ...[1, 3, 7].map((days) => ({ hours: days * 24, label: tn('days', days) })),
 ];
 
+/** The values of archiveAfterOptions without the labels, for code that only validates. */
+export const ARCHIVE_AFTER_HOURS: readonly number[] = [1, 3, 6, 12, 24, 72, 168];
+
 export interface HistoryLike {
   url?: string;
   title?: string;
@@ -680,17 +836,58 @@ export function restoreRemoved<T extends { id: string }>(list: T[], removed: Rem
 /** Is a tab with this address on the list under another id? For restoreRemoved: the shelf keeps one entry per address. */
 export const tabAddressTaken = (list: StashedTab[], item: StashedTab): boolean => urlTaken(list, item.id, item.url);
 
-/** Put an annotation back at its old place on the tab. */
+/**
+ * Put an annotation back at its old place on the tab. With the list full, the oldest of the others goes,
+ * never the one just restored.
+ */
 export function insertAnnotation(tab: StashedTab, index: number, annotation: Annotation): StashedTab {
   const list = [...(tab.annotations ?? [])];
-  list.splice(Math.min(Math.max(index, 0), list.length), 0, annotation);
-  return { ...tab, annotations: list.slice(-MAX_ANNOTATIONS) };
+  const at = Math.min(Math.max(index, 0), list.length);
+  list.splice(at, 0, annotation);
+  let kept = at;
+  while (list.length > MAX_ANNOTATIONS) {
+    const drop = kept === 0 ? 1 : 0;
+    list.splice(drop, 1);
+    if (drop < kept) kept -= 1;
+  }
+  return { ...tab, annotations: list };
 }
 
-/** Remove one link of a group by position; a group left empty stays (the caller decides). */
-export function removeGroupTab(group: StashedGroup, index: number): StashedGroup {
-  if (index < 0 || index >= group.tabs.length) return group;
-  return { ...group, tabs: group.tabs.filter((_, i) => i !== index) };
+/**
+ * restoreRemoved for stashed tabs, which the shelf keeps one per address: a removed tab whose address is on the
+ * list again under another id is not dropped, its annotations and pin are added to that entry. `applied` says
+ * whether anything came back (false: every item was already there by id).
+ */
+export function restoreStashedTabs(list: StashedTab[], removed: Removed<StashedTab>[]): { list: StashedTab[]; applied: boolean } {
+  const next = [...list];
+  let applied = false;
+  for (const { item, index } of [...removed].sort((a, b) => a.index - b.index)) {
+    if (next.some((have) => have.id === item.id)) continue;
+    const sameAddress = next.findIndex((have) => have.url === item.url);
+    if (sameAddress >= 0) {
+      const have = next[sameAddress]!;
+      const own = have.annotations ?? [];
+      const annotations = (item.annotations ?? []).reduce(addAnnotation, own);
+      const pinned = have.pinned || item.pinned;
+      const changed = annotations !== own || (!!pinned && !have.pinned);
+      if (changed) {
+        const { annotations: _a, ...rest } = have;
+        next[sameAddress] = { ...rest, ...(annotations.length ? { annotations } : {}), ...(pinned ? { pinned: true } : {}) };
+        applied = true;
+      }
+      continue;
+    }
+    next.splice(Math.min(index, next.length), 0, item);
+    applied = true;
+  }
+  return { list: applied ? next : list, applied };
+}
+
+/** Remove one link of a group by position (`expectedUrl`: see editGroupTab); a group left empty stays (the caller decides). */
+export function removeGroupTab(group: StashedGroup, index: number, expectedUrl?: string): StashedGroup {
+  const at = resolveLinkIndex(group.tabs, index, expectedUrl);
+  if (at === -1) return group;
+  return { ...group, tabs: group.tabs.filter((_, i) => i !== at) };
 }
 
 export type MoveToGroup =
@@ -716,22 +913,29 @@ export function moveTabToGroup(tabs: StashedTab[], groups: StashedGroup[], tabId
   };
 }
 
-/** Undo moveTabToGroup: the link leaves the group (found at `at`, else by address) and the tab returns to its place. */
+/**
+ * Undo moveTabToGroup: the tab returns to its place (or, when its address is on the shelf again, its notes join
+ * that entry) and then the link leaves the group (found at `at`, else by address). `applied` is false when
+ * nothing could be put back, and then nothing is changed.
+ */
 export function undoMoveToGroup(
   tabs: StashedTab[],
   groups: StashedGroup[],
   groupId: string,
   removed: Removed<StashedTab>,
   at: number,
-): { tabs: StashedTab[]; groups: StashedGroup[] } {
+): { tabs: StashedTab[]; groups: StashedGroup[]; applied: boolean } {
+  const restored = restoreStashedTabs(tabs, [removed]);
+  if (!restored.applied) return { tabs, groups, applied: false };
   const url = removed.item.url;
   return {
-    tabs: restoreRemoved(tabs, [removed], tabAddressTaken),
+    tabs: restored.list,
     groups: groups.map((g) => {
       if (g.id !== groupId) return g;
       const index = g.tabs[at]?.url === url ? at : g.tabs.map((x) => x.url).lastIndexOf(url);
       return removeGroupTab(g, index);
     }),
+    applied: true,
   };
 }
 
@@ -780,24 +984,36 @@ export function moveTabOutOfGroup(
   };
 }
 
-/** Undo moveTabOutOfGroup: the link goes back to its place in the group (or the removed group returns), the new tab goes. */
+/**
+ * Undo moveTabOutOfGroup: the link goes back to its place in the group (or the removed group returns), the new
+ * tab goes, unless it has gained notes, a pin or an edit since: then it stays. `applied` is false when the link
+ * could not go back (its group is gone, or the link is already there); nothing is changed then.
+ */
 export function undoMoveOutOfGroup(
   tabs: StashedTab[],
   groups: StashedGroup[],
   groupId: string,
   moved: Extract<MoveOutOfGroup, { status: 'moved' }>,
-): { tabs: StashedTab[]; groups: StashedGroup[] } {
-  const nextTabs = moved.created ? removeById(tabs, moved.created.id) : tabs;
-  if (moved.removedGroup) return { tabs: nextTabs, groups: restoreRemoved(groups, [moved.removedGroup]) };
-  return {
-    tabs: nextTabs,
-    groups: groups.map((g) => {
+): { tabs: StashedTab[]; groups: StashedGroup[]; applied: boolean } {
+  const unchanged = { tabs, groups, applied: false };
+  let nextGroups: StashedGroup[];
+  if (moved.removedGroup) {
+    if (groups.some((g) => g.id === moved.removedGroup!.item.id)) return unchanged;
+    nextGroups = restoreRemoved(groups, [moved.removedGroup]);
+  } else {
+    const target = groups.find((g) => g.id === groupId);
+    if (!target || target.tabs.some((x) => x.url === moved.link.url)) return unchanged;
+    nextGroups = groups.map((g) => {
       if (g.id !== groupId) return g;
       const list = [...g.tabs];
       list.splice(Math.min(moved.at, list.length), 0, moved.link);
       return { ...g, tabs: list };
-    }),
-  };
+    });
+  }
+  const created = moved.created;
+  const now = created ? tabs.find((x) => x.id === created.id) : undefined;
+  const touched = !!now && (!!now.annotations?.length || !!now.pinned || now.url !== created!.url || now.title !== created!.title);
+  return { tabs: created && !touched ? removeById(tabs, created.id) : tabs, groups: nextGroups, applied: true };
 }
 
 export type MoveBetweenGroups =
@@ -844,27 +1060,43 @@ export function moveLinkBetweenGroups(groups: StashedGroup[], fromId: string, at
   };
 }
 
-/** Undo moveLinkBetweenGroups: the link leaves the target and goes back to its place in the source group. */
-export function undoMoveBetweenGroups(
+/**
+ * Undo moveLinkBetweenGroups: the link leaves the target and goes back to its place in the source group.
+ * `applied` is false when the link is no longer in the target or has nowhere to go back to; nothing is changed then.
+ */
+export function undoMoveBetweenGroupsChecked(
   groups: StashedGroup[],
   fromId: string,
   toId: string,
   moved: Extract<MoveBetweenGroups, { status: 'moved' }>,
-): StashedGroup[] {
+): { groups: StashedGroup[]; applied: boolean } {
   const url = moved.link.url;
-  const without = groups.map((g) => {
-    if (g.id !== toId) return g;
-    const index = g.tabs[moved.toAt]?.url === url ? moved.toAt : g.tabs.map((x) => x.url).lastIndexOf(url);
-    return removeGroupTab(g, index);
-  });
-  if (moved.removedGroup) return restoreRemoved(without, [moved.removedGroup]);
-  return without.map((g) => {
-    if (g.id !== fromId) return g;
-    const list = [...g.tabs];
-    list.splice(Math.min(moved.fromAt, list.length), 0, moved.link);
-    return { ...g, tabs: list };
-  });
+  const target = groups.find((g) => g.id === toId);
+  const at = target ? (target.tabs[moved.toAt]?.url === url ? moved.toAt : target.tabs.map((x) => x.url).lastIndexOf(url)) : -1;
+  if (!target || at === -1) return { groups, applied: false };
+  const source = groups.find((g) => g.id === fromId);
+  if (moved.removedGroup ? !!source : !source || source.tabs.some((x) => x.url === url)) return { groups, applied: false };
+
+  const without = groups.map((g) => (g.id === toId ? removeGroupTab(g, at) : g));
+  if (moved.removedGroup) return { groups: restoreRemoved(without, [moved.removedGroup]), applied: true };
+  return {
+    groups: without.map((g) => {
+      if (g.id !== fromId) return g;
+      const list = [...g.tabs];
+      list.splice(Math.min(moved.fromAt, list.length), 0, moved.link);
+      return { ...g, tabs: list };
+    }),
+    applied: true,
+  };
 }
+
+/** The groups after undoMoveBetweenGroupsChecked (unchanged when nothing could be undone). */
+export const undoMoveBetweenGroups = (
+  groups: StashedGroup[],
+  fromId: string,
+  toId: string,
+  moved: Extract<MoveBetweenGroups, { status: 'moved' }>,
+): StashedGroup[] => undoMoveBetweenGroupsChecked(groups, fromId, toId, moved).groups;
 
 /** Ids of the tabs that auto-archive put on the shelf and the user did not pin. */
 export const autoArchivedIds = (tabs: StashedTab[]): string[] => tabs.filter((tab) => tab.source === 'auto' && !tab.pinned).map((tab) => tab.id);

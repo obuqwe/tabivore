@@ -79,7 +79,9 @@
     "shortcutNone": "未设置",
     "shortcutsChange": "更改快捷键…",
     "openShelf": "打开搁置区",
-    "openShelfHint": "直接打开搁置区页面。如果你使用浏览器自带的新标签页，这会很方便。"
+    "openShelfHint": "直接打开搁置区页面。如果你使用浏览器自带的新标签页，这会很方便。",
+    "suggestSites": "推荐常访问的网站",
+    "suggestSitesHint": "在收藏网站下方显示浏览器“最常访问”列表中的网站。关闭后不再推荐，也不会读取该列表。"
   },
   "backup": {
     "title": "备份",
@@ -95,7 +97,10 @@
     "errFormat": "这不是 Tabivore 的备份文件",
     "errVersion": "该文件来自更新版本的扩展。请更新扩展后重试",
     "errEmpty": "文件中没有可导入的内容",
-    "import": "从 JSON 导入…"
+    "import": "从 JSON 导入…",
+    "errTooBig": "文件超过 $1，不可能是此扩展的备份",
+    "replaceConfirm": "这将删除你当前的数据（网站 $1、标签页 $2、分组 $3）并应用文件中的设置。会先下载当前数据的备份。",
+    "replaceGo": "下载备份并替换"
   },
   "feedback": {
     "title": "反馈与诊断",
@@ -122,7 +127,9 @@
     "generic": "出了点问题，请重试",
     "quota": "存储空间不足。请从搁置区删除一些内容，或在设置中取消上限",
     "enterAddress": "请输入网站地址，例如 github.com",
-    "incognito": "无痕标签页无法搁置到共享的搁板"
+    "incognito": "无痕标签页无法搁置到共享的搁板",
+    "restoreFailed": "无法打开该分组，请重试",
+    "noteSkipped": "已保存但没有备注：此页面无法显示备注框"
   },
   "note": {
     "title": "带备注搁置",
@@ -130,17 +137,23 @@
     "label": "备注",
     "hint": "$1 搁置",
     "stash": "搁置",
-    "saved": "备注已保存"
+    "saved": "备注已保存",
+    "discard": "再按一次 Esc 放弃备注",
+    "tabStashed": "标签页已收起",
+    "changed": "这条笔记已被修改或删除。你的文字仍保留在此，需要的话请复制。"
   },
   "newtab": {
     "title": "新标签页",
     "search": "搜索或输入网址",
-    "settings": "设置"
+    "settings": "设置",
+    "searchCantOpen": "无法从这里打开此地址",
+    "searchUnavailable": "搜索暂时不可用"
   },
   "sites": {
     "title": "常用网站",
     "edit": "编辑 $1",
-    "empty": "添加你最常打开的网站。它们随时可用，且不占用内存。"
+    "empty": "添加你最常打开的网站。它们随时可用，且不占用内存。",
+    "duplicate": "此网站已在你的收藏中"
   },
   "suggest": {
     "label": "经常访问",
@@ -149,7 +162,8 @@
   },
   "link": {
     "edit": "编辑链接",
-    "exists": "此地址已在收纳架上"
+    "exists": "此地址已在收纳架上",
+    "changed": "该链接已发生变化。请关闭此窗口后重试。"
   },
   "site": {
     "new": "新建网站",
@@ -200,7 +214,11 @@
     "none": "未找到任何内容。",
     "bar": "书签栏",
     "other": "其他书签",
-    "mobile": "移动设备书签"
+    "mobile": "移动设备书签",
+    "more": "显示更多（$1）",
+    "firstShown": "共 $2 条，显示前 $1 条。缩小搜索范围可查看其余结果。",
+    "cantOpen": "无法从这里打开此书签（脚本或数据地址）。",
+    "cantOpenTitle": "无法从这里打开"
   },
   "bytes": {
     "b": "$1 B",
@@ -225,7 +243,10 @@
     "restored": "已恢复",
     "moved": "已移入分组",
     "movedOut": "已移出分组",
-    "linkMoved": "链接已移到分组"
+    "linkMoved": "链接已移到分组",
+    "undoMany": "撤销（$1）",
+    "retry": "重试",
+    "stale": "无法撤销：数据已发生变化"
   },
   "bulk": {
     "tools": "对搁置标签页的操作",
@@ -239,7 +260,8 @@
     "clearAuto": "清空自动归档（$1）",
     "pick": "选择：$1",
     "selected": "已选：$1",
-    "opened": "已打开：$1"
+    "opened": "已打开：$1",
+    "confirmOpen": "在后台打开 $1？"
   },
   "pin": {
     "pin": "置顶",
@@ -249,7 +271,9 @@
     "added": "已添加到分组“$1”",
     "duplicate": "分组“$1”中已有此页面",
     "dropOut": "拖到这里，把链接移出分组",
-    "gone": "该链接已不在分组中。"
+    "gone": "该链接已不在分组中。",
+    "tabGone": "此标签页或分组已不在货架上。",
+    "movedOutSearching": "链接已移到单独标签页列表。清除搜索即可看到。"
   },
   "swipe": {
     "notClosable": "这个标签页无法通过滑动关闭：它不是通过链接打开的"

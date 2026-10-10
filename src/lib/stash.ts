@@ -35,29 +35,44 @@ const OK_BADGE_MS = 1500;
 /** A failure stays long enough to be noticed and hovered: its reason is the icon's tooltip meanwhile. */
 const ERROR_BADGE_MS = 20_000;
 
-/** Hotkeys and menus have no window of their own, so confirm on the toolbar icon; a failure says why in the tooltip. */
-function flashBadge(result: CommandResult) {
+/** The worker may sleep before the timer fires, so a long-lived flash also has an alarm that wakes it to clean up. */
+export const BADGE_ALARM = 'clear-badge';
+export const ARCHIVE_ALARM = 'auto-archive';
+
+/** Take the flash off the icon and restore its normal tooltip. */
+export function clearBadge(): void {
+  void chrome.action.setBadgeText({ text: '' });
+  void syncActionTitle();
+}
+
+/**
+ * Hotkeys and menus have no window of their own, so confirm on the toolbar icon; a failure says why in the tooltip.
+ * `notice` marks a success with a caveat: it is shown like a failure (amber "!") and says the caveat in the tooltip.
+ */
+function flashBadge(result: CommandResult, notice?: string) {
   const { ok } = result;
-  void chrome.action.setBadgeBackgroundColor({ color: ok ? '#34a853' : '#d63e34' });
-  void chrome.action.setBadgeText({ text: ok ? '✓' : '!' });
-  if (ok) void syncActionTitle();
+  const warn = ok && !!notice;
+  void chrome.action.setBadgeBackgroundColor({ color: !ok ? '#d63e34' : warn ? '#f9ab00' : '#34a853' });
+  void chrome.action.setBadgeText({ text: ok && !warn ? '✓' : '!' });
+  if (warn) void chrome.action.setTitle({ title: `Tabivore: ${notice}` });
+  else if (ok) void syncActionTitle();
   else void chrome.action.setTitle({ title: `Tabivore: ${result.error || t('err.generic')}` });
   clearTimeout(badgeTimer); // an earlier flash must not wipe this one
-  badgeTimer = setTimeout(() => {
-    void chrome.action.setBadgeText({ text: '' });
-    void syncActionTitle();
-  }, ok ? OK_BADGE_MS : ERROR_BADGE_MS);
+  void chrome.alarms.clear(BADGE_ALARM);
+  const long = !ok || warn;
+  badgeTimer = setTimeout(clearBadge, long ? ERROR_BADGE_MS : OK_BADGE_MS);
+  if (long) void chrome.alarms.create(BADGE_ALARM, { delayInMinutes: 0.5 });
 }
 
 /** A stash operation: one at a time, with the outcome shown on the toolbar icon. */
-function serialReported(run: () => Promise<CommandResult>): Promise<CommandResult> {
+function serialReported(run: () => Promise<CommandResult>, notice?: () => string | undefined): Promise<CommandResult> {
   return serial(async () => {
     // A failed write (storage full) happens before anything is closed, so nothing is lost; say so.
     const result = await run().catch((error): CommandResult => {
       void logError('stash', error);
       return fail(describeSaveError(error));
     });
-    flashBadge(result);
+    flashBadge(result, result.ok ? notice?.() : undefined);
     return result;
   });
 }
@@ -79,6 +94,8 @@ async function closeTabs(windowId: number, tabIds: number[]): Promise<void> {
 export interface StashExtras {
   note?: string;
   quote?: string;
+  /** The note dialog could not be shown on this page: the quote is kept, and the icon says the note was skipped. */
+  noteUnavailable?: boolean;
 }
 
 /** Close after stashing: the one-off `closeTab` if given, otherwise the "close after stashing" setting. */
@@ -91,33 +108,39 @@ async function shouldClose(closeTab: boolean | undefined): Promise<boolean> {
  * `closeTab` overrides that setting for this one stash (true: close, false: keep open).
  */
 export function stashTab(tabId?: number, extras: StashExtras = {}, closeTab?: boolean): Promise<CommandResult> {
-  return serialReported(async () => {
-    const tab = tabId === undefined ? await activeTab() : await chrome.tabs.get(tabId).catch(() => undefined);
-    if (tab?.id === undefined || !isStashableUrl(tab.url)) return fail(t('err.cantStashTab'));
-    if (tab.incognito) return fail(t('err.incognito'));
+  const { noteUnavailable, ...annotationParts } = extras;
+  return serialReported(
+    async () => {
+      const tab = tabId === undefined ? await activeTab() : await chrome.tabs.get(tabId).catch(() => undefined);
+      // A tab that is still loading has no `url` yet, only the address it is going to.
+      const url = tab?.url || tab?.pendingUrl;
+      if (tab?.id === undefined || !isStashableUrl(url)) return fail(t('err.cantStashTab'));
+      if (tab.incognito) return fail(t('err.incognito'));
 
-    const annotation = cleanAnnotation(extras);
-    await updateItem(stashedTabsItem, (list) =>
-      addStashedTab(list, {
-        id: newId(),
-        url: tab.url!,
-        title: tab.title || tab.url!,
-        savedAt: Date.now(),
-        ...(annotation ? { annotations: [annotation] } : {}),
-      }),
-    );
-    const confirmed = await confirmOnPage(tab.id);
-    if (await shouldClose(closeTab)) {
-      await new Promise((resolve) => setTimeout(resolve, closeDelayAfterStash(confirmed)));
-      await closeTabs(tab.windowId, [tab.id]);
-    }
-    return { ok: true };
-  });
+      const annotation = cleanAnnotation(annotationParts);
+      await updateItem(stashedTabsItem, (list) =>
+        addStashedTab(list, {
+          id: newId(),
+          url,
+          title: tab.title || url,
+          savedAt: Date.now(),
+          ...(annotation ? { annotations: [annotation] } : {}),
+        }),
+      );
+      const confirmed = await confirmOnPage(tab.id);
+      if (await shouldClose(closeTab)) {
+        await new Promise((resolve) => setTimeout(resolve, closeDelayAfterStash(confirmed)));
+        await closeTabs(tab.windowId, [tab.id]);
+      }
+      return { ok: true };
+    },
+    () => (noteUnavailable ? t('err.noteSkipped') : undefined),
+  );
 }
 
 /** Show on the page that the stash worked; false when it has no script to show it (browser pages, store). */
 async function confirmOnPage(tabId: number): Promise<boolean> {
-  const message: BackgroundMessage = { type: 'stashed' };
+  const message: BackgroundMessage = { type: 'stashed', label: t('note.tabStashed') };
   return chrome.tabs.sendMessage(tabId, message, { frameId: 0 }).then(
     () => true,
     () => false,
@@ -159,10 +182,17 @@ export function stashGroup(groupId?: number, closeTab?: boolean): Promise<Comman
       tabs: tabs.map((tab) => ({ url: tab.url!, title: tab.title || tab.url! })),
       savedAt: Date.now(),
     };
-    await updateItem(stashedGroupsItem, (list) => saveGroup(list, saved));
+    // Stashing a group again keeps what the user did to its card (pinning), so read it under the lock.
+    await updateItem(stashedGroupsItem, (list) => {
+      const pinned = list.find((g) => g.id === saved.id)?.pinned;
+      return saveGroup(list, pinned ? { ...saved, pinned } : saved);
+    });
 
     if (await shouldClose(closeTab)) {
-      if (existingId) await updateItem(liveGroupsItem, ({ [existingId]: _gone, ...rest }) => rest);
+      // Tabs that cannot be stashed (browser pages) stay open and keep the group alive: keep the link to it too.
+      const allClosed = tabs.length === inGroup.length;
+      if (existingId && allClosed) await updateItem(liveGroupsItem, ({ [existingId]: _gone, ...rest }) => rest);
+      else if (existingId) await updateItem(liveGroupsItem, (current) => ({ ...current, [existingId]: id }));
       await closeTabs(group.windowId, tabs.map((tab) => tab.id!));
     } else {
       // Still open: tie the card to this group so stashing again updates it and "Открыть" finds it.
@@ -191,19 +221,72 @@ export function restoreGroup(savedId: string): Promise<CommandResult> {
       }
     }
 
-    const windowId = (await chrome.windows.getLastFocused()).id;
-    const tabIds: number[] = [];
-    for (const [index, tab] of saved.tabs.entries()) {
-      const created = await chrome.tabs.create({ url: tab.url, windowId, active: index === 0 });
-      tabIds.push(created.id!);
+    const urls = saved.tabs.map((tab) => tab.url).filter(isStashableUrl);
+    if (urls.length === 0) return fail(t('err.groupEmpty'));
+
+    const created: number[] = [];
+    try {
+      let windowId = await pickNormalWindow();
+      for (const [index, url] of urls.entries()) {
+        if (windowId === undefined) {
+          // No ordinary window to put them in (only private or app windows): open one.
+          const win: chrome.windows.Window | undefined = await chrome.windows.create({ url, focused: true, incognito: false });
+          windowId = win?.id;
+          const first = win?.tabs?.[0]?.id;
+          if (windowId === undefined || first === undefined) throw new Error('window not created');
+          created.push(first);
+        } else {
+          const tab = await chrome.tabs.create({ url, windowId, active: index === 0 });
+          if (tab.id === undefined) throw new Error('tab not created');
+          created.push(tab.id);
+        }
+      }
+      const [head, ...rest] = created;
+      if (head === undefined) throw new Error('nothing was opened');
+      const groupId: number = await chrome.tabs.group({ tabIds: [head, ...rest], createProperties: { windowId } });
+      await chrome.tabGroups.update(groupId, { title: saved.title, color: saved.color });
+      // Only a group that really exists is remembered as live.
+      await updateItem(liveGroupsItem, (live) => ({ ...live, [savedId]: groupId }));
+    } catch (error) {
+      void logError('restore-group', error);
+      await Promise.all(created.map((id) => chrome.tabs.remove(id).catch(() => {})));
+      return fail(t('err.restoreFailed'));
     }
-    const [firstId, ...otherIds] = tabIds;
-    if (firstId === undefined) return fail(t('err.groupEmpty'));
-    const groupId = await chrome.tabs.group({ tabIds: [firstId, ...otherIds], createProperties: { windowId } });
-    await chrome.tabGroups.update(groupId, { title: saved.title, color: saved.color });
-    await updateItem(liveGroupsItem, (live) => ({ ...live, [savedId]: groupId }));
     return { ok: true };
   });
+}
+
+/** An ordinary, non-private window to open a restored group in: the last focused one if it fits, else any. */
+async function pickNormalWindow(): Promise<number | undefined> {
+  const fits = (w: chrome.windows.Window | undefined): w is chrome.windows.Window =>
+    !!w && w.id !== undefined && w.type === 'normal' && !w.incognito;
+  const last = await chrome.windows.getLastFocused().catch(() => undefined);
+  if (fits(last)) return last.id;
+  const all = (await chrome.windows.getAll({ windowTypes: ['normal'] }).catch(() => [])).filter(fits);
+  return (all.find((w) => w.focused) ?? all[0])?.id;
+}
+
+/** Keep the periodic check only while the setting is on (an alarm that does nothing still wakes the worker). */
+export async function syncArchiveAlarm(): Promise<void> {
+  const { autoArchive } = await loadSettings();
+  const alarm = await chrome.alarms.get(ARCHIVE_ALARM);
+  if (autoArchive && !alarm) await chrome.alarms.create(ARCHIVE_ALARM, { periodInMinutes: 5 });
+  if (!autoArchive && alarm) await chrome.alarms.clear(ARCHIVE_ALARM);
+}
+
+/** Close tabs of one window for auto-archive; one that cannot be closed must not keep the others open. */
+async function closeArchived(windowId: number, tabIds: number[]): Promise<void> {
+  try {
+    await closeTabs(windowId, tabIds);
+    return;
+  } catch (error) {
+    void logError('auto-archive', error);
+  }
+  // A single failing id can fail the whole call. Retry one by one, but never empty the window that way.
+  const remaining = await chrome.tabs.query({ windowId }).catch(() => []);
+  const stillOpen = tabIds.filter((id) => remaining.some((tab) => tab.id === id));
+  if (remaining.length <= stillOpen.length) return;
+  for (const id of stillOpen) await chrome.tabs.remove(id).catch((error) => void logError('auto-archive', error));
 }
 
 /**
@@ -214,9 +297,27 @@ export function archiveIdleTabs(now: number = Date.now()): Promise<number> {
   return serial(async () => {
     const settings = await loadSettings();
     if (!settings.autoArchive) return 0;
-    // Private tabs never reach the shared shelf, whatever the setting.
-    const open = (await chrome.tabs.query({})).filter((tab) => !tab.incognito);
-    const idle = pickIdleTabs(open, now, settings.autoArchiveAfterHours * 3_600_000);
+    const idleMs = settings.autoArchiveAfterHours * 3_600_000;
+    // Private tabs never reach the shared shelf, whatever the setting; a tab the browser marks as not
+    // discardable (it is busy: a call, an upload, a form) is left alone as well.
+    const pick = (tabs: chrome.tabs.Tab[]) =>
+      pickIdleTabs(
+        tabs.filter((tab) => !tab.incognito && tab.autoDiscardable !== false),
+        now,
+        idleMs,
+      );
+    const candidates = pick(await chrome.tabs.query({}));
+    if (candidates.length === 0) return 0;
+
+    // Time passed since the query (the queue, the storage lock): look again, and keep only the tabs that
+    // are still open, still unvisited and still on the same page.
+    const fresh = new Map((await chrome.tabs.query({})).map((tab) => [tab.id, tab]));
+    const idle = pick(
+      candidates.flatMap((tab) => {
+        const current = fresh.get(tab.id);
+        return current && current.lastAccessed === tab.lastAccessed && current.url === tab.url ? [current] : [];
+      }),
+    );
     if (idle.length === 0) return 0;
 
     try {
@@ -234,7 +335,7 @@ export function archiveIdleTabs(now: number = Date.now()): Promise<number> {
 
     const byWindow = new Map<number, number[]>();
     for (const tab of idle) byWindow.set(tab.windowId, [...(byWindow.get(tab.windowId) ?? []), tab.id!]);
-    for (const [windowId, tabIds] of byWindow) await closeTabs(windowId, tabIds);
+    for (const [windowId, tabIds] of byWindow) await closeArchived(windowId, tabIds);
     return idle.length;
   });
 }

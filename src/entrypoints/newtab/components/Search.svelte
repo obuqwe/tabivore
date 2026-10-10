@@ -1,24 +1,56 @@
 <script lang="ts">
   import { t } from '@/lib/t';
   import Icon from '@/lib/ui/Icon.svelte';
-  import { looksLikeUrl, normalizeUrl } from '@/lib/shelf';
+  import { searchTarget } from '@/lib/shelf';
 
   let text = $state('');
+  /** Why the last attempt did nothing; cleared by the next keystroke. */
+  let problem = $state('');
 
-  function submit(event: SubmitEvent) {
+  async function search(query: string) {
+    // chrome.search is missing in some browsers (Firefox has browser.search.search instead)
+    const api = (globalThis as { browser?: { search?: { search?: (q: { query: string }) => Promise<void> } } }).browser?.search?.search;
+    if (typeof chrome !== 'undefined' && typeof chrome.search?.query === 'function') {
+      await chrome.search.query({ text: query, disposition: 'CURRENT_TAB' });
+    } else if (api) {
+      await api({ query });
+    } else {
+      problem = t('newtab.searchUnavailable');
+    }
+  }
+
+  async function submit(event: SubmitEvent) {
     event.preventDefault();
     const query = text.trim();
     if (!query) return;
-    const address = looksLikeUrl(query) ? (normalizeUrl(query) ?? undefined) : undefined;
-    if (address) location.href = address;
-    else void chrome.search.query({ text: query, disposition: 'CURRENT_TAB' });
+    problem = '';
+    const target = searchTarget(query);
+    try {
+      if (target.kind === 'web') location.href = target.url;
+      else if (target.kind === 'browser') await chrome.tabs.update({ url: target.url });
+      else if (target.kind === 'blocked') problem = t('newtab.searchCantOpen');
+      else await search(target.text);
+    } catch {
+      problem = target.kind === 'search' ? t('newtab.searchUnavailable') : t('newtab.searchCantOpen');
+    }
   }
 </script>
 
+<div class="box">
 <form class="search card" onsubmit={submit} role="search">
   <Icon name="search" />
-  <input type="text" bind:value={text} placeholder={t('newtab.search')} aria-label={t('newtab.search')} autocomplete="off" />
+  <input
+    type="text"
+    bind:value={text}
+    oninput={() => (problem = '')}
+    placeholder={t('newtab.search')}
+    aria-label={t('newtab.search')}
+    aria-describedby={problem ? 'search-problem' : undefined}
+    autocomplete="off"
+  />
 </form>
+<p id="search-problem" class="problem" role="status">{problem}</p>
+</div>
 
 <style>
   .search {
@@ -32,4 +64,6 @@
   @media (forced-colors: active) {
     .search:focus-within { outline-color: Highlight; }
   }
+  .problem { margin: 6px auto 0; width: min(560px, 100%); font-size: 13px; color: var(--muted); text-align: center; }
+  .problem:empty { display: none; }
 </style>

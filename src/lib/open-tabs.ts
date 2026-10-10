@@ -14,3 +14,17 @@ export async function openUrls(urls: string[]): Promise<number> {
   }
   return opened;
 }
+
+/** More tabs than this are opened only after the user confirms. */
+export const OPEN_CONFIRM_AT = 20;
+
+/** How many open tabs each group has (tabs outside a group, groupId -1, are not counted). */
+export function countByGroup(tabs: Array<{ groupId?: number }>): Map<number, number> {
+  const counts = new Map<number, number>();
+  for (const tab of tabs) {
+    const id = tab.groupId;
+    if (id === undefined || id < 0) continue;
+    counts.set(id, (counts.get(id) ?? 0) + 1);
+  }
+  return counts;
+}

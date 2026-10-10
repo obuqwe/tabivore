@@ -4,8 +4,10 @@
   import { logError } from '@/lib/error-log';
   import { openOrSwitch } from '@/lib/open-page';
   import { onKeydown, stepItem } from '@/lib/reorder';
-  import { describeSaveError, moveItem, newId, removeById, type Site } from '@/lib/shelf';
+  import { describeSaveError, moveBefore, newId, removeMany, restoreRemoved, type Removed, type Site } from '@/lib/shelf';
+  import { findDuplicate } from '@/lib/site-list';
   import { sitesItem, updateItem } from '@/lib/shelf-storage';
+  import { notifyFailure, offerUndo } from '@/lib/undo.svelte';
   import { stored } from '@/lib/stored.svelte';
   import Favicon from '@/lib/ui/Favicon.svelte';
   import Icon from '@/lib/ui/Icon.svelte';
@@ -15,32 +17,51 @@
   const sites = stored(sitesItem, []);
 
   let editing = $state<Site | 'new' | null>(null);
-  let dragFrom = $state<number | null>(null);
-  let dropAt = $state<number | null>(null);
+  // Dragged and target tiles are kept by id: the list may change in another window during a drag.
+  let dragFrom = $state<string | null>(null);
+  let dropAt = $state<string | null>(null);
 
   /** Resolves to a message when the site could not be saved (the dialog then stays open). */
   async function save(site: Site): Promise<string | undefined> {
+    let duplicate = false;
     try {
-      await updateItem(sitesItem, (list) =>
-        list.some((s) => s.id === site.id) ? list.map((s) => (s.id === site.id ? site : s)) : [...list, site],
-      );
+      await updateItem(sitesItem, (list) => {
+        // checked here, on the list as it is stored now, so two windows cannot both add the same address
+        duplicate = findDuplicate(list, site.id, site.url) !== undefined;
+        if (duplicate) return list;
+        return list.some((s) => s.id === site.id) ? list.map((s) => (s.id === site.id ? site : s)) : [...list, site];
+      });
     } catch (error) {
       void logError('newtab', error);
       return describeSaveError(error);
     }
+    if (duplicate) return t('sites.duplicate');
     editing = null;
   }
 
-  function remove(id: string) {
-    void updateItem(sitesItem, (list) => removeById(list, id));
+  async function remove(id: string) {
     editing = null;
+    let removed: Removed<Site>[] = [];
+    try {
+      await updateItem(sitesItem, (list) => {
+        const result = removeMany(list, [id]);
+        removed = result.removed;
+        return result.list;
+      });
+    } catch (error) {
+      void logError('newtab', error);
+      notifyFailure(describeSaveError(error));
+      return;
+    }
+    if (removed.length === 0) return;
+    offerUndo(t('undo.removed'), () => updateItem(sitesItem, (list) => restoreRemoved(list, removed)));
   }
 
-  function drop(event: DragEvent, index: number) {
+  function drop(event: DragEvent, id: string) {
     event.preventDefault();
     const from = dragFrom; // the update runs later, after the drag state below is reset
     dragFrom = dropAt = null;
-    if (from !== null) void updateItem(sitesItem, (list) => moveItem(list, from, index));
+    if (from !== null) void updateItem(sitesItem, (list) => moveBefore(list, from, id));
   }
 
   /** The control to focus once the list is drawn again: moving a focused tile drops the focus. */
@@ -80,24 +101,24 @@
   <h2 id="sites-title"><Icon name="pin" size={15} />{t('sites.title')}</h2>
 
   <div class="grid" role="list">
-    {#each sites.value as site, index (site.id)}
+    {#each sites.value as site (site.id)}
       <div
         class="tile"
-        class:over={dropAt === index && dragFrom !== index}
-        class:dragging={dragFrom === index}
+        class:over={dropAt === site.id && dragFrom !== site.id}
+        class:dragging={dragFrom === site.id}
         role="listitem"
         draggable="true"
         ondragstart={(e) => {
-          dragFrom = index;
+          dragFrom = site.id;
           e.dataTransfer!.effectAllowed = 'move';
           e.dataTransfer!.setData('text/plain', site.id);
         }}
         ondragover={(e) => {
           if (dragFrom === null) return;
           e.preventDefault();
-          dropAt = index;
+          dropAt = site.id;
         }}
-        ondrop={(e) => drop(e, index)}
+        ondrop={(e) => drop(e, site.id)}
         ondragend={() => (dragFrom = dropAt = null)}
         use:onKeydown={(e) => moveKey(e, site.id)}
       >

@@ -13,4 +13,5 @@ export const noteTexts = (): NoteTexts => ({
   saved: t('note.saved'),
   noReply: t('err.noReply'),
   failed: t('err.stashFailed'),
+  discard: t('note.discard'),
 });

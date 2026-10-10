@@ -11,6 +11,8 @@ export interface NoteTexts {
   saved: string;
   noReply: string;
   failed: string;
+  /** Said in place of the hint after a first Escape on a note that has text. */
+  discard: string;
 }
 
 /** Messages sent from content scripts to the background service worker. */
@@ -38,7 +40,7 @@ export interface SwipeCloseResponse {
 export type BackgroundMessage =
   | { type: 'reveal' }
   /** This tab was just put on the shelf: show it on the page. */
-  | { type: 'stashed' }
+  | { type: 'stashed'; /** Spoken to screen readers: the glow and the check mark are only visual. */ label?: string }
   /** Ask for the text of the link that was right-clicked last; `url` guards against a stale answer. */
   | { type: 'link-text'; url: string }
   /** Open the "stash with a note" dialog; `quote` is the selection as the menu saw it. */

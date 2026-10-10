@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy, untrack } from 'svelte';
   import { t } from '@/lib/t';
+  import { logError } from '@/lib/error-log';
   import { hasHistoryAccess, requestHistoryAccess, searchHistory } from '@/lib/history-suggest';
   import { lookupSiteTitle } from '@/lib/site-title';
   import { domainOf, normalizeUrl, suggestFromHistory, type HistorySuggestion, type Site } from '@/lib/shelf';
@@ -29,6 +30,7 @@
   // svelte-ignore state_referenced_locally
   let url = $state(site.url);
   let error = $state('');
+  let pressedOnBackdrop = false;
   let dialog: HTMLDialogElement;
   // The dialog is mounted per edit and removed on save, cancel and Escape alike, so focus returns to the opener on destroy.
   const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -50,7 +52,9 @@
 
   $effect(() => {
     dialog.showModal();
-    void hasHistoryAccess().then((granted) => (access = granted));
+    void hasHistoryAccess()
+      .then((granted) => (access = granted))
+      .catch(() => (access = false));
     // Once, for the address the dialog opens with; reading it here must not make the effect follow every keystroke.
     untrack(() => {
       if (url) void findKnownTitle();
@@ -70,7 +74,7 @@
   async function findKnownTitle() {
     const address = normalizeUrl(url);
     const id = ++titleId;
-    const found = address ? await lookupSiteTitle(address) : undefined;
+    const found = address ? await lookupSiteTitle(address).catch(() => undefined) : undefined;
     if (id === titleId) knownTitle = found;
   }
 
@@ -81,7 +85,11 @@
       suggestions = [];
       return;
     }
-    const found = await searchHistory(text);
+    // the permission may have been taken back since the dialog opened: then the history is simply not there
+    const found = await searchHistory(text).catch(async () => {
+      access = await hasHistoryAccess().catch(() => false);
+      return [];
+    });
     if (id !== searchId) return; // a newer keystroke is already being searched
     suggestions = suggestFromHistory(found, existing);
     active = -1;
@@ -126,12 +134,30 @@
       return;
     }
     // The name: what was typed, else what we know about the site, else its domain.
-    const name = title.trim() || knownTitle || (await lookupSiteTitle(address)) || domainOf(address);
+    let name = title.trim() || knownTitle;
+    if (!name) {
+      // a failed lookup (the history permission taken back, a tab that closed) must not lose what was typed
+      name = await lookupSiteTitle(address).catch((e) => {
+        void logError('newtab', e);
+        return undefined;
+      });
+    }
+    name ||= domainOf(address);
     error = (await onsave({ ...site, url: address, title: name })) ?? '';
   }
 </script>
 
-<dialog bind:this={dialog} aria-labelledby="site-dialog-title" onclose={oncancel} onclick={(e) => e.target === dialog && oncancel()}>
+<!-- A click closes the dialog only when it began on the backdrop too: selecting text and letting go outside must not. -->
+<dialog
+  bind:this={dialog}
+  aria-labelledby="site-dialog-title"
+  onclose={oncancel}
+  onpointerdown={(e) => (pressedOnBackdrop = e.target === dialog)}
+  onclick={(e) => {
+    if (e.target === dialog && pressedOnBackdrop) oncancel();
+    pressedOnBackdrop = false;
+  }}
+>
   <form onsubmit={submit}>
     <h3 id="site-dialog-title">{isNew ? t('site.new') : t('site.edit')}</h3>
     <div class="field">

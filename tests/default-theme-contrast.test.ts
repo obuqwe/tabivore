@@ -72,11 +72,24 @@ describe('default theme contrast', () => {
           const grounds = { [surface]: base, ...(spec.hover ? { [`${surface}+hover`]: blend(at('hover'), base) } : {}) };
           for (const [name, bg] of Object.entries(grounds)) {
             for (const role of spec.roles) {
-              // Known gap of the dark theme, left as it is: on a card under the hover wash muted is 4.1:1 and accent 4.1:1.
-              if (mode === 'dark' && name === 'card+hover') continue;
               expect(contrastRatio(at(role), bg), `${role} on ${name}`).toBeGreaterThanOrEqual(4.5);
             }
           }
+        }
+      });
+
+      it(`${spec.page}, ${mode}: outlines of fields and buttons reach 3:1 on every surface (WCAG 1.4.11)`, () => {
+        for (const surface of spec.surfaces) {
+          const base = at(surface);
+          expect(contrastRatio(at('border-strong'), base), `border-strong on ${surface}`).toBeGreaterThanOrEqual(3);
+        }
+      });
+
+      it(`${spec.page}, ${mode}: the focus ring (accent) reaches 3:1 on every surface, also under hover`, () => {
+        for (const surface of spec.surfaces) {
+          const base = at(surface);
+          const grounds = [base, ...(spec.hover ? [blend(at('hover'), base)] : [])];
+          for (const bg of grounds) expect(contrastRatio(at('accent'), bg), `accent on ${surface}`).toBeGreaterThanOrEqual(3);
         }
       });
 

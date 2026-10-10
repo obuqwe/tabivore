@@ -3,11 +3,15 @@
   import { t } from '@/lib/t';
   import { command } from '@/lib/api';
   import { logError } from '@/lib/error-log';
-  import { colorOf, describeSaveError, domainOf, editGroupTab, formatFullDate, formatSavedAt, highlightParts, saveGroup, setPinned, tabsCount, visibleGroupTabs, type StashedGroup, type StashedGroupTab } from '@/lib/shelf';
+  import { colorOf, describeSaveError, domainOf, formatFullDate, formatSavedAt, highlightParts, renameGroup, setPinned, tabsCount, visibleGroupTabs, type StashedGroup, type StashedGroupTab } from '@/lib/shelf';
+  import { applyGroupLinkEdit, type EditStatus } from '@/lib/shelf-edit';
   import { stashedGroupsItem, updateItem } from '@/lib/shelf-storage';
   import { addTabToGroup, deleteGroup, moveLinkToGroup, moveOutOfGroup } from '@/lib/shelf-actions';
   import { announce } from '@/lib/announce.svelte';
-  import { isLinkDrag, isTabDrag, LINK_DRAG_TYPE, linkDragData, parseLinkDrag, TAB_DRAG_TYPE } from '@/lib/drag';
+  import { saveOrNotify } from '@/lib/undo.svelte';
+  import { fallback, whenDrawn } from '@/lib/shelf-focus';
+  import { openOrSwitch } from '@/lib/open-page';
+  import { isLinkDrag, isLinkDragFrom, isTabDrag, LINK_DRAG_TYPE, linkDragData, linkSourceType, onDragFinished, parseLinkDrag, TAB_DRAG_TYPE } from '@/lib/drag';
   import { openUrls } from '@/lib/open-tabs';
   import { cleanDensity } from '@/lib/density';
   import { useSetting } from '@/lib/settings.svelte';
@@ -26,7 +30,9 @@
   let expanded = $state(false);
   let renaming = $state(false);
   let name = $state('');
-  let linkEditing = $state<number | null>(null);
+  /** The link being edited: its place and the link as it was when the editor opened (the group may change meanwhile). */
+  let linkEditing = $state<{ index: number; link: StashedGroupTab } | null>(null);
+  let card = $state<HTMLElement>();
   const densitySetting = useSetting('shelfDensity');
   const compact = $derived(cleanDensity(densitySetting.value) === 'compact');
 
@@ -39,16 +45,21 @@
     return group.tabs.map((tab, index) => ({ tab, index })).filter((row) => found.has(row.tab));
   });
 
-  async function saveLink(index: number, link: StashedGroupTab): Promise<string | undefined> {
+  async function saveLink(index: number, expectedUrl: string, link: StashedGroupTab): Promise<string | undefined> {
+    const outcome = { status: 'missing' as EditStatus };
     try {
-      // The group is read from storage, so a change made meanwhile (a rename, a re-stash) is not undone.
-      await updateItem(stashedGroupsItem, (list) =>
-        list.map((g) => (g.id === group.id ? editGroupTab(g, index, link) : g)),
-      );
+      // The group is read from storage, so a change made meanwhile (a rename, a re-stash) is not undone, and
+      // the link is looked up again: it is only changed when it is still the one the editor was opened for.
+      await updateItem(stashedGroupsItem, (list) => {
+        const result = applyGroupLinkEdit(list, group.id, index, expectedUrl, link);
+        outcome.status = result.status;
+        return result.list;
+      });
     } catch (e) {
       void logError('newtab', e);
       return describeSaveError(e);
     }
+    if (outcome.status !== 'ok') return t('link.changed');
     linkEditing = null;
   }
 
@@ -59,7 +70,7 @@
 
   async function open() {
     const result = await command({ type: 'restore-group', id: group.id });
-    if (!result.ok) onerror(result.error ?? '');
+    if (!result.ok) onerror(result.error || t('err.generic'));
   }
 
   /**
@@ -68,7 +79,10 @@
    * keyboard way in.
    */
   function toggleFromCard(event: MouseEvent) {
-    if ((event.target as Element).closest('a, button, input')) return;
+    // While searching the card is shown open whatever its state is, so the click would change a hidden one.
+    if (searching) return;
+    // The list and its rows are not the card's empty place: a slip beside a link must not close the group.
+    if ((event.target as Element).closest('a, button, input, .list, .row')) return;
     if (window.getSelection()?.toString()) return;
     expanded = !expanded;
   }
@@ -78,26 +92,46 @@
     renaming = true;
   }
 
-  function finishRename() {
+  /** The "rename" button gets the focus back when the field was left by the keyboard (the field takes it away when it goes). */
+  async function focusRenameButton() {
+    await tick();
+    card?.querySelector<HTMLElement>('[data-act="rename"]')?.focus();
+  }
+
+  /** Only the title changes, and only of the group that is stored now: it is not written back whole, so a group removed meanwhile stays removed. */
+  async function finishRename(fromKeyboard = false) {
     if (!renaming) return;
     renaming = false;
     const title = name.trim();
-    // A snapshot: storage cannot serialise Svelte's reactive proxies.
-    if (title && title !== group.title) void updateItem(stashedGroupsItem, (list) => saveGroup(list, { ...$state.snapshot(group), title }));
+    const changed = !!title && title !== group.title;
+    const saved = !changed || (await saveOrNotify(() => updateItem(stashedGroupsItem, (list) => renameGroup(list, group.id, title))));
+    if (fromKeyboard && saved) await focusRenameButton();
   }
 
   const remove = () => void deleteGroup(group.id);
 
-  const pin = () => void updateItem(stashedGroupsItem, (list) => setPinned(list, group.id, !group.pinned));
+  const pin = () => void saveOrNotify(() => updateItem(stashedGroupsItem, (list) => setPinned(list, group.id, !group.pinned)));
 
   /** Open the links the search found, in background tabs (the whole group opens with the Open button). */
+  let opening = false;
   async function openFound() {
-    const n = await openUrls(rows.map((row) => row.tab.url));
-    announce(t('bulk.opened', tabsCount(n)));
+    if (opening) return;
+    opening = true;
+    try {
+      const n = await openUrls(rows.map((row) => row.tab.url));
+      announce(t('bulk.opened', tabsCount(n)));
+    } finally {
+      opening = false;
+    }
   }
 
   /** A tab dragged from the shelf's list onto the card joins the group. */
   let over = $state(false);
+  // A drag can end without this card hearing of it (dropped elsewhere, Escape): the highlight must not stay.
+  $effect(() => {
+    if (!over) return;
+    return onDragFinished(() => (over = false));
+  });
   async function dropTab(event: DragEvent) {
     event.preventDefault();
     over = false;
@@ -105,7 +139,7 @@
     if (link) {
       // A link dragged out of another open group; dropped on its own group it stays where it is.
       const name = group.title || t('common.untitled');
-      const result = await moveLinkToGroup(link.groupId, link.index, group.id);
+      const result = await moveLinkToGroup(link.groupId, link.index, group.id, link.url);
       if (result === 'moved') announce(t('dnd.added', name));
       else if (result === 'duplicate') onerror(t('dnd.duplicate', name));
       else if (result === 'missing') onerror(t('dnd.gone'));
@@ -117,16 +151,30 @@
     const result = await addTabToGroup(id, group.id);
     if (result === 'added') announce(t('dnd.added', name));
     else if (result === 'duplicate') onerror(t('dnd.duplicate', name));
+    else if (result === 'missing') onerror(t('dnd.tabGone'));
   }
 
   /** Take a link out of the group; the focus stays on the next "take out" button, else moves to the shelf search. */
-  async function moveOut(index: number, position: number, from: HTMLElement) {
+  async function moveOut(index: number, position: number, from: HTMLElement, url: string) {
     const card = from.closest('[data-shelf-kind="group"]');
-    const result = await moveOutOfGroup(group.id, index);
+    const before = card ? card.querySelectorAll('[data-act="moveOut"]').length : 0;
+    const result = await moveOutOfGroup(group.id, index, url);
+    if (result === 'missing') onerror(t('dnd.gone'));
     if (result !== 'moved') return;
-    await tick();
-    const left = card?.isConnected ? [...card.querySelectorAll<HTMLElement>('[data-act="moveOut"]')] : [];
-    (left[Math.min(position, left.length - 1)] ?? document.querySelector<HTMLElement>('[data-shelf-search]'))?.focus();
+    // The list is redrawn when the storage reports the change, which is later than a tick.
+    whenDrawn(() => {
+      if (card?.isConnected) {
+        const left = [...card.querySelectorAll<HTMLElement>('[data-act="moveOut"]')];
+        if (left.length >= before) return false; // not redrawn yet
+        const active = document.activeElement;
+        if (active && active !== document.body && active.isConnected) return true; // the user moved on
+        (left[Math.min(position, left.length - 1)] ?? fallback())?.focus();
+        return true;
+      }
+      const active = document.activeElement;
+      if (!active || active === document.body || !active.isConnected) fallback()?.focus();
+      return true;
+    });
   }
 
   const focusOnMount = (node: HTMLInputElement) => {
@@ -147,12 +195,19 @@
 <div
   class="card group"
   class:over
+  bind:this={card}
   data-shelf-kind="group"
   data-shelf-id={group.id}
   role="presentation"
   onclick={toggleFromCard}
   ondragover={(e) => {
-    if (!isTabDrag(e) && !isLinkDrag(e)) return;
+    if (isLinkDrag(e)) {
+      // Dropped on its own group a link stays where it is: no highlight and no drop there.
+      if (isLinkDragFrom(e, group.id)) {
+        over = false;
+        return;
+      }
+    } else if (!isTabDrag(e)) return;
     e.preventDefault();
     over = true;
   }}
@@ -170,15 +225,19 @@
           bind:value={name}
           use:focusOnMount
           aria-label={t('group.name')}
-          onblur={finishRename}
+          onblur={() => void finishRename()}
           onkeydown={(e) => {
-            if (e.key === 'Enter') finishRename();
-            if (e.key === 'Escape') renaming = false;
+            if (e.key === 'Enter') void finishRename(true);
+            if (e.key === 'Escape') {
+              renaming = false;
+              void focusRenameButton();
+            }
           }}
         />
       {:else}
         <h3 class="heading">
-          <button id={titleId} class="title" data-act="toggle" onclick={() => (expanded = !expanded)} aria-expanded={showList} aria-controls={panelId}>
+          <!-- while searching the list is open whatever the card's own state, so the button changes nothing -->
+          <button id={titleId} class="title" data-act="toggle" onclick={() => !searching && (expanded = !expanded)} aria-disabled={searching} aria-expanded={showList} aria-controls={panelId}>
             <Icon name={showList ? 'chevron-down' : 'chevron-right'} size={14} />
             <span class="ellipsis">{@render marked(group.title || t('common.untitled'))}</span>
           </button>
@@ -210,17 +269,18 @@
             ondragstart={(e) => {
               e.dataTransfer!.effectAllowed = 'move';
               e.dataTransfer!.setData('text/plain', tab.url);
-              e.dataTransfer!.setData(LINK_DRAG_TYPE, linkDragData(group.id, index));
+              e.dataTransfer!.setData(LINK_DRAG_TYPE, linkDragData(group.id, index, tab.url));
+              e.dataTransfer!.setData(linkSourceType(group.id), group.id);
             }}
           >
-            <a class="grow link" href={tab.url} draggable="false">
+            <a class="grow link" href={tab.url} draggable="false" onclick={(e) => openOrSwitch(e, tab.url)}>
               <Favicon url={tab.url} title={tab.title} size={20} />
               <span class="grow">
                 <span class="ellipsis block">{@render marked(tab.title)}</span>
                 <span class="muted ellipsis block meta">{domainOf(tab.url)}</span>
               </span>
             </a>
-            <button class="icon remove" aria-label={t('entry.editLink', tab.title || domainOf(tab.url) || tab.url)} title={t('link.edit')} onclick={() => (linkEditing = index)}>
+            <button class="icon remove" aria-label={t('entry.editLink', tab.title || domainOf(tab.url) || tab.url)} title={t('link.edit')} onclick={() => (linkEditing = { index, link: { url: tab.url, title: tab.title } })}>
               <Icon name="link" size={13} />
             </button>
             <button
@@ -228,7 +288,7 @@
               data-act="moveOut"
               aria-label={t('entry.moveOut', tab.title || domainOf(tab.url) || tab.url)}
               title={t('group.moveOut')}
-              onclick={(e) => void moveOut(index, position, e.currentTarget)}
+              onclick={(e) => void moveOut(index, position, e.currentTarget, tab.url)}
             >
               <Icon name="arrow-out" size={13} />
             </button>
@@ -238,7 +298,8 @@
     {:else}
       <div class="icons" id={panelId}>
         {#each group.tabs.slice(0, MAX_ICONS) as tab}
-          <a href={tab.url} title={tab.title}><Favicon url={tab.url} title={tab.title} size={18} /></a>
+          <!-- Out of the tab order: the title button opens the list, which has the same links with their names. -->
+          <a href={tab.url} title={tab.title} tabindex="-1" aria-label={tab.title || domainOf(tab.url) || tab.url} onclick={(e) => openOrSwitch(e, tab.url)}><Favicon url={tab.url} title={tab.title} size={18} /></a>
         {/each}
         {#if hidden > 0}<span class="muted more">+{hidden}</span>{/if}
       </div>
@@ -246,9 +307,9 @@
   </div>
 </div>
 
-{#if linkEditing !== null && group.tabs[linkEditing]}
-  {@const index = linkEditing}
-  <LinkDialog link={$state.snapshot(group.tabs[index]!)} onsave={(link) => saveLink(index, link)} oncancel={() => (linkEditing = null)} />
+{#if linkEditing}
+  {@const editing = linkEditing}
+  <LinkDialog link={editing.link} onsave={(link) => saveLink(editing.index, editing.link.url, link)} oncancel={() => (linkEditing = null)} />
 {/if}
 
 <style>

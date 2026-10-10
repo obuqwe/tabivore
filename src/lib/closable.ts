@@ -18,7 +18,9 @@ export class ClosableCache {
     if (this.asking) return;
     this.asking = true;
     try {
-      this.value = (await this.ask()) ?? false;
+      // No answer (the worker failed, or nobody replied) is not "no": stay unknown so the next swipe asks again.
+      const answer = await this.ask();
+      if (answer !== undefined) this.value = answer;
     } catch {
       // ask again on the next swipe
     } finally {

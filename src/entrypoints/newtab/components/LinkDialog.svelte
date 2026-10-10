@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import { t } from '@/lib/t';
-  import { domainOf, normalizeUrl, type StashedGroupTab } from '@/lib/shelf';
+  import { domainOf, normalizeLinkUrl, type StashedGroupTab } from '@/lib/shelf';
 
   let {
     link,
@@ -21,6 +21,8 @@
   let url = $state(link.url);
   let error = $state('');
   let dialog: HTMLDialogElement;
+  /** Did the press begin on the backdrop? Selecting text inside and releasing outside must not close the dialog. */
+  let pressedOnBackdrop = false;
   // The dialog is mounted per edit and removed on save, cancel and Escape alike, so focus returns here on destroy.
   const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
@@ -32,7 +34,7 @@
 
   async function submit(event: SubmitEvent) {
     event.preventDefault();
-    const address = normalizeUrl(url);
+    const address = normalizeLinkUrl(url);
     if (!address) {
       error = t('err.enterAddress');
       return;
@@ -41,7 +43,13 @@
   }
 </script>
 
-<dialog bind:this={dialog} aria-labelledby="link-dialog-title" onclose={oncancel} onclick={(e) => e.target === dialog && oncancel()}>
+<dialog bind:this={dialog} aria-labelledby="link-dialog-title" onclose={oncancel}
+  onpointerdown={(e) => (pressedOnBackdrop = e.target === dialog)}
+  onclick={(e) => {
+    if (e.target === dialog && pressedOnBackdrop) oncancel();
+    pressedOnBackdrop = false;
+  }}
+>
   <form onsubmit={submit}>
     <h3 id="link-dialog-title">{t('link.edit')}</h3>
     <label>

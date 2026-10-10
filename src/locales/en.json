@@ -79,7 +79,9 @@
     "shortcutNone": "not set",
     "shortcutsChange": "Change shortcuts…",
     "openShelf": "Open the shelf",
-    "openShelfHint": "Opens the shelf page directly. Handy if you use the browser’s own new tab page."
+    "openShelfHint": "Opens the shelf page directly. Handy if you use the browser’s own new tab page.",
+    "suggestSites": "Suggest frequently visited sites",
+    "suggestSitesHint": "Shows sites from the browser’s most visited list under the favorite sites. Off: nothing is suggested and the list is not read."
   },
   "backup": {
     "title": "Backup",
@@ -95,7 +97,10 @@
     "errFormat": "This isn’t an Tabivore backup file",
     "errVersion": "The file is from a newer version of the extension. Update the extension and try again",
     "errEmpty": "The file has nothing to import",
-    "import": "Import from JSON…"
+    "import": "Import from JSON…",
+    "errTooBig": "The file is larger than $1, too big for a backup of this extension",
+    "replaceConfirm": "This removes what you have now — sites: $1, tabs: $2, groups: $3 — and applies the file’s settings. A backup of your current data is downloaded first.",
+    "replaceGo": "Download backup and replace"
   },
   "feedback": {
     "title": "Feedback and diagnostics",
@@ -122,7 +127,9 @@
     "generic": "Something went wrong. Try again",
     "quota": "Not enough storage space. Delete something from the shelf or lift the limit in the settings",
     "enterAddress": "Enter a site address, for example github.com",
-    "incognito": "Private tabs can’t be stashed to the shared shelf"
+    "incognito": "Private tabs can’t be stashed to the shared shelf",
+    "restoreFailed": "Couldn’t open the group. Try again",
+    "noteSkipped": "Stashed without a note: this page can’t show the note field"
   },
   "note": {
     "title": "Stash with a note",
@@ -130,17 +137,23 @@
     "label": "Note",
     "hint": "$1 to stash",
     "stash": "Stash",
-    "saved": "Note saved"
+    "saved": "Note saved",
+    "discard": "Press Esc again to discard the note",
+    "tabStashed": "Tab stashed",
+    "changed": "This note has changed or was removed meanwhile. Your text is kept here; copy it if you need it."
   },
   "newtab": {
     "title": "New tab",
     "search": "Search or enter address",
-    "settings": "Settings"
+    "settings": "Settings",
+    "searchCantOpen": "This address can’t be opened from here",
+    "searchUnavailable": "Search isn’t available right now"
   },
   "sites": {
     "title": "Favorite sites",
     "edit": "Edit $1",
-    "empty": "Add the sites you open most often. They’ll always be at hand and won’t use any memory."
+    "empty": "Add the sites you open most often. They’ll always be at hand and won’t use any memory.",
+    "duplicate": "This site is already in your favorites"
   },
   "suggest": {
     "label": "Frequently visited",
@@ -149,7 +162,8 @@
   },
   "link": {
     "edit": "Edit link",
-    "exists": "This address is already on the shelf"
+    "exists": "This address is already on the shelf",
+    "changed": "The link has changed meanwhile. Close this window and try again."
   },
   "site": {
     "new": "New site",
@@ -200,7 +214,11 @@
     "none": "Nothing found.",
     "bar": "Bookmarks bar",
     "other": "Other bookmarks",
-    "mobile": "Mobile bookmarks"
+    "mobile": "Mobile bookmarks",
+    "more": "Show more ($1)",
+    "firstShown": "Showing the first $1 of $2. Narrow the search to see the rest.",
+    "cantOpen": "This bookmark can’t be opened from here (a script or data address).",
+    "cantOpenTitle": "Can’t be opened from here"
   },
   "bytes": {
     "b": "$1 B",
@@ -228,7 +246,10 @@
     "restored": "Restored",
     "moved": "Moved to the group",
     "movedOut": "Taken out of the group",
-    "linkMoved": "Link moved to the group"
+    "linkMoved": "Link moved to the group",
+    "undoMany": "Undo ($1)",
+    "retry": "Retry",
+    "stale": "Cannot undo: the data has changed"
   },
   "bulk": {
     "tools": "Actions on stashed tabs",
@@ -242,7 +263,8 @@
     "clearAuto": "Clear auto-archive ($1)",
     "pick": "Select: $1",
     "selected": "Selected: $1",
-    "opened": "Opened: $1"
+    "opened": "Opened: $1",
+    "confirmOpen": "Open $1 in the background?"
   },
   "pin": {
     "pin": "Pin to top",
@@ -252,7 +274,9 @@
     "added": "Added to the group “$1”",
     "duplicate": "The group “$1” already has this page",
     "dropOut": "Drop here to take the link out of its group",
-    "gone": "That link is no longer in the group."
+    "gone": "That link is no longer in the group.",
+    "tabGone": "This tab or group is no longer on the shelf.",
+    "movedOutSearching": "The link is now in the list of separate tabs. Clear the search to see it."
   },
   "swipe": {
     "notClosable": "This tab isn’t closable by swipe: it wasn’t opened from a link"

@@ -139,3 +139,20 @@ Licence: MIT. The project's `package.json` says `"license": "MIT"` and its READM
 The repository has no LICENSE file, so there is no copyright line or year to reproduce; none is invented
 here. The standard MIT permission text applies to this work as the author declares it; the colour values
 are credited to the author above.
+
+## Nunito Sans
+
+Used for: the typeface of the extension's pages (new tab page, settings, welcome page).
+
+Source: <https://github.com/Fonthausen/NunitoSans>
+Licence: SIL Open Font License, Version 1.1 (<https://openfontlicense.org>, <https://scripts.sil.org/OFL>)
+
+```
+Copyright 2016 The Nunito Sans Project Authors (https://github.com/Fonthausen/NunitoSans)
+```
+
+Unlike the colour schemes above, the font files are part of the extension package: they are copied from
+`public/fonts/` (the Latin, Latin Extended, Cyrillic and Cyrillic Extended subsets of the variable font, as
+`.woff2`) into the build and loaded from the extension itself, with no network request. The full text of the
+licence is `public/fonts/OFL.txt`; it is copied into the build next to the font files (`fonts/OFL.txt`), so it
+travels with every copy of the font. The font is not sold by itself.

@@ -101,12 +101,25 @@ describe('palettes', () => {
       expect(contrastRatio(t.onSolid, t.accentSolid)).toBeGreaterThanOrEqual(4.5);
     });
 
-    // accent and danger are also used as text (undo link, errors, headings), so the text threshold applies
-    it('has accent and danger readable as text on the page and on cards', () => {
+    // accent and danger are also used as text (undo link, errors, headings), also on a hovered row: the text threshold applies
+    it('has accent and danger readable as text on every surface and under hover', () => {
       for (const role of ['accent', 'danger'] as const) {
-        for (const name of ['page', 'card', 'soft'] as const) {
-          expect(contrastRatio(t[role], surfaces[name]), `${role} on ${name}`).toBeGreaterThanOrEqual(4.5);
+        for (const [name, bg] of Object.entries(all)) {
+          expect(contrastRatio(t[role], bg), `${role} on ${name}`).toBeGreaterThanOrEqual(4.5);
         }
+      }
+    });
+
+    // the outline of a field or a button must be seen against what it sits on (WCAG 1.4.11)
+    it('has input outlines (borderStrong) of 3:1 on page, card and soft', () => {
+      for (const [name, bg] of Object.entries(surfaces)) {
+        expect(contrastRatio(t.borderStrong, bg), `borderStrong on ${name}`).toBeGreaterThanOrEqual(3);
+      }
+    });
+
+    it('has a focus ring (accent) of 3:1 on every surface and under hover', () => {
+      for (const [name, bg] of Object.entries(all)) {
+        expect(contrastRatio(t.accent, bg), `accent on ${name}`).toBeGreaterThanOrEqual(3);
       }
     });
 

@@ -6,10 +6,10 @@
   import { cleanDensity } from '@/lib/density';
   import { useSetting } from '@/lib/settings.svelte';
   import { announce } from '@/lib/announce.svelte';
-  import { isLinkDrag, LINK_DRAG_TYPE, parseLinkDrag } from '@/lib/drag';
+  import { isLinkDrag, LINK_DRAG_TYPE, onDragFinished, parseLinkDrag } from '@/lib/drag';
   import { moveOutOfGroup } from '@/lib/shelf-actions';
   import Icon from '@/lib/ui/Icon.svelte';
-    import GroupCard from './GroupCard.svelte';
+  import GroupCard from './GroupCard.svelte';
   import OpenGroups from './OpenGroups.svelte';
   import StashedTabs from './StashedTabs.svelte';
   import UndoHost from './UndoHost.svelte';
@@ -25,16 +25,27 @@
   let timer: ReturnType<typeof setTimeout>;
 
   function showError(text: string) {
-    message = text;
+    message = text || t('err.generic'); // an error without a text must still be seen
     clearTimeout(timer);
     timer = setTimeout(() => (message = ''), 4000);
   }
 
   $effect(() => {
-    void chrome.commands.getAll().then((all) => {
-      shortcut = all.find((c) => c.name === 'stash-tab')?.shortcut ?? '';
-    });
-    return () => clearTimeout(timer);
+    let alive = true;
+    // The shortcut is only a hint: a browser without the API, or a refusal, leaves the plain text.
+    try {
+      void Promise.resolve(chrome.commands?.getAll())
+        .then((all) => {
+          if (alive) shortcut = all?.find((c) => c.name === 'stash-tab')?.shortcut ?? '';
+        })
+        .catch(() => {});
+    } catch {
+      // no commands API
+    }
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
   });
 
   /** A link is being dragged out of a group: the list of separate tabs shows where to drop it. */
@@ -45,14 +56,12 @@
     const start = (event: DragEvent) => {
       if (event.dataTransfer?.types.includes(LINK_DRAG_TYPE)) linkDrag = true;
     };
-    const end = () => (linkDrag = overLoose = false);
+    // Also the pointer being released and Escape: a drag that ended unseen must not leave the frame on.
+    const stop = onDragFinished(() => (linkDrag = overLoose = false));
     window.addEventListener('dragstart', start);
-    window.addEventListener('dragend', end);
-    window.addEventListener('drop', end);
     return () => {
+      stop();
       window.removeEventListener('dragstart', start);
-      window.removeEventListener('dragend', end);
-      window.removeEventListener('drop', end);
     };
   });
 
@@ -62,8 +71,12 @@
     overLoose = false;
     const link = parseLinkDrag(event.dataTransfer?.getData(LINK_DRAG_TYPE));
     if (!link) return;
-    const result = await moveOutOfGroup(link.groupId, link.index);
+    const result = await moveOutOfGroup(link.groupId, link.index, link.url);
     if (result === 'missing') showError(t('dnd.gone'));
+    // The new tab is at the top of the list, but a search may not show it: say where it went.
+    else if (result === 'moved' && searching) {
+      showError(t('dnd.movedOutSearching')); // an alert: announced and shown
+    }
   }
 
   const isEmpty = $derived(groups.ready && tabs.ready && groups.value.length === 0 && tabs.value.length === 0);

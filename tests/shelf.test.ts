@@ -66,7 +66,7 @@ describe('shelf helpers', () => {
   it('normalizes site input into a web address', () => {
     expect(normalizeUrl('github.com')).toBe('https://github.com/');
     expect(normalizeUrl('  http://example.org/a?b=1 ')).toBe('http://example.org/a?b=1');
-    expect(normalizeUrl('localhost:3000')).toBe('https://localhost:3000/');
+    expect(normalizeUrl('localhost:3000')).toBe('http://localhost:3000/'); // local names are not served over TLS
     expect(normalizeUrl('')).toBeUndefined();
     expect(normalizeUrl('hello')).toBeUndefined();
     expect(normalizeUrl('javascript:alert(1)')).toBeUndefined();

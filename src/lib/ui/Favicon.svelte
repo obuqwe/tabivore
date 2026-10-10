@@ -3,7 +3,8 @@
 
   let { url, title = '', size = 24 }: { url: string; title?: string; size?: number } = $props();
 
-  let failed = $state(false);
+  // The address that failed to load, not a flag: a new url is a new try without any reset.
+  let failedSrc = $state('');
 
   const src = $derived.by(() => {
     const icon = new URL(chrome.runtime.getURL('/_favicon/'));
@@ -11,6 +12,8 @@
     icon.searchParams.set('size', String(size * 2));
     return icon.toString();
   });
+
+  const failed = $derived(failedSrc === src);
 </script>
 
 <span
@@ -20,6 +23,6 @@
   {#if failed}
     {letterOf(title, url)}
   {:else}
-    <img {src} alt="" draggable="false" onerror={() => (failed = true)} />
+    <img {src} alt="" draggable="false" loading="lazy" onerror={() => (failedSrc = src)} />
   {/if}
 </span>

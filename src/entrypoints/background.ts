@@ -1,4 +1,6 @@
 import { isUiMessage, type BackgroundMessage, type CommandResult, type ContentMessage, type QueryClosableResponse, type SwipeCloseResponse, type UiMessage } from '@/lib/messages';
+import { createMenus, applyPrefs } from '@/lib/menus';
+import { isOwnPage } from '@/lib/sender';
 import { colorSchemeFor } from '@/lib/color-scheme';
 import { installErrorLogging, logError } from '@/lib/error-log';
 import { traceGesture } from '@/lib/gesture-log';
@@ -10,11 +12,10 @@ import { noteTexts } from '@/lib/note-texts';
 import { describeSaveError } from '@/lib/shelf';
 import * as stash from '@/lib/stash';
 import { loadSettings, watchSettings } from '@/lib/storage';
-import { setLanguage, t } from '@/lib/t';
+import { t } from '@/lib/t';
 import * as tabs from '@/lib/tabs';
 
 const MAX_DELAY_MS = 500;
-const ARCHIVE_ALARM = 'auto-archive';
 
 /** The text of the link that was right-clicked, from the page's content script. */
 async function linkTextFrom(tabId: number | undefined, url: string): Promise<string | undefined> {
@@ -82,7 +83,7 @@ export default defineBackground(() => {
   chrome.runtime.onMessage.addListener((message: ContentMessage | UiMessage, sender, sendResponse) => {
     if (isUiMessage(message)) {
       // Only our own pages (popup, new tab) may stash and restore.
-      if (sender.id !== chrome.runtime.id || !sender.url?.startsWith(chrome.runtime.getURL(''))) return false;
+      if (!isOwnPage(sender, chrome.runtime.id, chrome.runtime.getURL(''))) return false;
       void runUiCommand(message, sender.tab?.incognito).then(sendResponse);
       return true;
     }
@@ -94,13 +95,14 @@ export default defineBackground(() => {
       tabs
         .isClosable(tabId)
         .then(async (closable) => {
-          void traceGesture('opened-by-link', closable ? 'yes' : 'no');
+          // Not traced: the page asks on every load. The swipe itself reports what it decided.
           if (!closable) await ensureLocale();
           sendResponse({ closable, ...(closable ? {} : { hint: t('swipe.notClosable') }) } satisfies QueryClosableResponse);
         })
         .catch((error) => {
           void logError('background', error);
-          sendResponse({ closable: false } satisfies QueryClosableResponse);
+          // No verdict: the page keeps the answer unknown and asks again, instead of remembering "no".
+          sendResponse({});
         });
       return true;
     }
@@ -119,42 +121,26 @@ export default defineBackground(() => {
     return false;
   });
 
-  chrome.commands.onCommand.addListener((command) => {
-    if (command === 'stash-tab') void stash.stashTab();
-    if (command === 'stash-group') void stash.stashGroup();
+  // The browser says which tab the key was pressed in; the "active tab of the last focused window" may differ.
+  chrome.commands.onCommand.addListener((command, tab) => {
+    const tabId = tab?.id;
+    if (command === 'stash-tab') void stash.stashTab(tabId);
+    if (command === 'stash-group') void stash.stashGroup(tab?.groupId);
     // One-off versions that ignore "close after stashing"; no default keys (assign at chrome://extensions/shortcuts).
-    if (command === 'stash-tab-keep') void stash.stashTab(undefined, {}, false);
-    if (command === 'stash-tab-close') void stash.stashTab(undefined, {}, true);
+    if (command === 'stash-tab-keep') void stash.stashTab(tabId, {}, false);
+    if (command === 'stash-tab-close') void stash.stashTab(tabId, {}, true);
   });
 
   // Menu titles follow the browser's language, so rebuild them on install and on every browser start.
-  const createMenus = async () => {
-    await ensureLocale();
-    chrome.contextMenus.removeAll(() => {
-      // "page" alone only matches empty page areas, so list the other places a right-click can land.
-      // Not "link": there the menu is about the link, not the tab. The tab strip itself cannot be extended.
-      chrome.contextMenus.create({
-        id: 'stash-tab',
-        title: t('menu.stashTab'),
-        contexts: ['page', 'frame', 'editable', 'image', 'video', 'audio', 'action'],
-      });
-      // Right-click on the toolbar icon: a one-off stash that ignores "close after stashing".
-      chrome.contextMenus.create({ id: 'stash-tab-keep', title: t('menu.stashTabKeep'), contexts: ['action'] });
-      chrome.contextMenus.create({ id: 'stash-tab-close', title: t('menu.stashTabClose'), contexts: ['action'] });
-      // The shelf lives on our new tab page; this reaches it even when the browser's standard new tab is back.
-      chrome.contextMenus.create({ id: 'open-shelf', title: t('menu.openShelf'), contexts: ['action'] });
-      // With text selected the menu offers to keep it as a quote instead.
-      chrome.contextMenus.create({ id: 'stash-quote', title: t('menu.stashQuote'), contexts: ['selection'] });
-      chrome.contextMenus.create({ id: 'stash-link', title: t('menu.stashLink'), contexts: ['link'] });
-    });
-  };
   // The icon's tooltip says what a click does, in the language chosen in the settings.
   chrome.runtime.onInstalled.addListener((details) => {
-    void Promise.all([createMenus(), syncActionTitle()]);
+    void Promise.all([createMenus(), syncActionTitle(), stash.syncArchiveAlarm()]).catch((error) => logError('background', error));
     // A short welcome, only for a fresh install: never after an update or a reload.
     if (isFirstInstall(details)) void openOwnPage('welcome').catch((error) => logError('background', error));
   });
-  chrome.runtime.onStartup.addListener(() => void Promise.all([createMenus(), syncActionTitle()]));
+  chrome.runtime.onStartup.addListener(
+    () => void Promise.all([createMenus(), syncActionTitle(), stash.syncArchiveAlarm()]).catch((error) => logError('background', error)),
+  );
   void syncActionTitle();
 
   // No popup: a click on the icon stashes the tab, or opens the settings when the user turned that off.
@@ -163,17 +149,14 @@ export default defineBackground(() => {
     else void chrome.runtime.openOptionsPage();
   });
 
-  // A language chosen in the settings: speak it here too, and relabel the menus and the icon.
-  let shown: { language: string; icon: boolean } | undefined;
+  // A language chosen in the settings: speak it here too, and relabel the menus and the icon. What was applied
+  // last is kept in storage.session (menus.ts), so a change that woke the worker is not mistaken for no change.
+  // The auto-archive alarm follows its setting.
   watchSettings((settings) => {
-    if (shown && settings.language !== shown.language) {
-      setLanguage(settings.language);
-      void createMenus();
-    }
-    if (shown && (settings.language !== shown.language || settings.stashOnIconClick !== shown.icon)) void syncActionTitle();
-    shown = { language: settings.language, icon: settings.stashOnIconClick };
+    void applyPrefs(settings).catch((error) => logError('background', error));
+    void stash.syncArchiveAlarm().catch((error) => logError('background', error));
   });
-  void loadSettings().then((settings) => (shown ??= { language: settings.language, icon: settings.stashOnIconClick }));
+  void loadSettings().then(applyPrefs).catch((error) => logError('background', error));
   chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     if (info.menuItemId === 'stash-tab' && tab?.id !== undefined) void stash.stashTab(tab.id);
     if (info.menuItemId === 'open-shelf') void openOwnPage('newtab').catch((error) => logError('background', error));
@@ -187,8 +170,8 @@ export default defineBackground(() => {
         () => true,
         () => false,
       );
-      // A page we cannot script gets no dialog: keep the quote and skip the note.
-      if (!opened) await stash.stashTab(tab.id, { quote });
+      // A page we cannot script gets no dialog: keep the quote, skip the note, and say so on the icon.
+      if (!opened) await stash.stashTab(tab.id, { quote, noteUnavailable: true });
     }
     if (info.menuItemId === 'stash-link' && info.linkUrl) {
       const text = (await linkTextFrom(tab?.id, info.linkUrl)) ?? info.selectionText;
@@ -196,13 +179,12 @@ export default defineBackground(() => {
     }
   });
 
-  // Auto-archive checks every few minutes; it is a no-op until turned on in the settings.
+  // Auto-archive checks every few minutes while it is turned on (the alarm is created and removed with the setting).
   chrome.alarms.onAlarm.addListener((alarm) => {
-    if (alarm.name === ARCHIVE_ALARM) void stash.archiveIdleTabs();
+    if (alarm.name === stash.ARCHIVE_ALARM) void stash.archiveIdleTabs().catch((error) => logError('auto-archive', error));
+    if (alarm.name === stash.BADGE_ALARM) stash.clearBadge(); // the timer died with the sleeping worker
   });
-  void chrome.alarms.get(ARCHIVE_ALARM).then((alarm) => {
-    if (!alarm) void chrome.alarms.create(ARCHIVE_ALARM, { periodInMinutes: 5 });
-  });
+  void stash.syncArchiveAlarm().catch((error) => logError('background', error));
 
   void tabs.syncFromTabs();
 });

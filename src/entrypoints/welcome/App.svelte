@@ -3,15 +3,18 @@
   import { t } from '@/lib/t';
   import { openOwnPage } from '@/lib/own-page';
   import { shortcutOf } from '@/lib/shortcuts';
+  import { canOpenShortcuts, openShortcutsPage } from '@/lib/shortcuts-page';
 
   let keys = $state({ stash: '', group: '' });
 
   onMount(async () => {
-    const commands = await chrome.commands.getAll();
-    keys = { stash: shortcutOf(commands, 'stash-tab'), group: shortcutOf(commands, 'stash-group') };
+    try {
+      const commands = await chrome.commands.getAll();
+      keys = { stash: shortcutOf(commands, 'stash-tab'), group: shortcutOf(commands, 'stash-group') };
+    } catch {
+      /* the page is shown without the keys */
+    }
   });
-
-  const openShortcuts = () => void chrome.tabs.create({ url: 'chrome://extensions/shortcuts' });
 </script>
 
 <main>
@@ -36,7 +39,9 @@
         {t('welcome.noKey')}
       {/if}
     </p>
-    <div><button onclick={openShortcuts}>{t('options.shortcutsChange')}</button></div>
+    {#if canOpenShortcuts()}
+      <div><button onclick={() => void openShortcutsPage()}>{t('options.shortcutsChange')}</button></div>
+    {/if}
   </section>
 
   <section class="card" aria-labelledby="w-quote">

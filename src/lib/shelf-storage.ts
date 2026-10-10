@@ -50,12 +50,76 @@ async function assertRoom(item: WxtStorageItem<unknown, Record<string, unknown>>
 /**
  * Read-modify-write one stored value. Held under a lock shared by the service worker and every
  * page, so concurrent updates (a stash from a hotkey while the shelf is edited) are all kept.
+ * `skipRoomCheck` is for putting data back (a rollback), which must not be refused for its size.
  */
-export function updateItem<T>(item: WxtStorageItem<T, Record<string, unknown>>, fn: (value: T) => T): Promise<void> {
+export function updateItem<T>(
+  item: WxtStorageItem<T, Record<string, unknown>>,
+  fn: (value: T) => T,
+  options: { skipRoomCheck?: boolean } = {},
+): Promise<void> {
   return withLock(item.key, async () => {
     const current = await item.getValue();
     const next = fn(current);
-    await assertRoom(item, current, next);
+    if (!options.skipRoomCheck) await assertRoom(item, current, next);
     await item.setValue(next);
   });
+}
+
+/** What a step of updateShelf decides: the new lists (omitted: unchanged), which to write first, and a result for the caller. */
+export interface ShelfChange<R> {
+  tabs?: StashedTab[];
+  groups?: StashedGroup[];
+  /** The list to write first; if the second write fails the first is put back. Default: groups. */
+  first?: 'tabs' | 'groups';
+  result: R;
+}
+
+/**
+ * Read both shelf lists and write both in one step, under both locks (always tabs, then groups, so two such
+ * steps never wait for each other). The plan is made from what is stored at that moment, never from an earlier
+ * read. All or nothing: when the second write is refused, the first is put back.
+ */
+export function updateShelf<R>(plan: (tabs: StashedTab[], groups: StashedGroup[]) => ShelfChange<R>): Promise<R> {
+  return withLock(stashedTabsItem.key, () =>
+    withLock(stashedGroupsItem.key, async () => {
+      const [tabs, groups] = await Promise.all([stashedTabsItem.getValue(), stashedGroupsItem.getValue()]);
+      const change = plan(tabs, groups);
+      const writes: Array<{ name: 'tabs' | 'groups'; run: () => Promise<void>; undo: () => Promise<void> }> = [];
+      if (change.tabs && change.tabs !== tabs) {
+        const next = change.tabs;
+        writes.push({
+          name: 'tabs',
+          run: async () => {
+            await assertRoom(stashedTabsItem, tabs, next);
+            await stashedTabsItem.setValue(next);
+          },
+          undo: () => stashedTabsItem.setValue(tabs),
+        });
+      }
+      if (change.groups && change.groups !== groups) {
+        const next = change.groups;
+        writes.push({
+          name: 'groups',
+          run: async () => {
+            await assertRoom(stashedGroupsItem, groups, next);
+            await stashedGroupsItem.setValue(next);
+          },
+          undo: () => stashedGroupsItem.setValue(groups),
+        });
+      }
+      const first = change.first ?? 'groups';
+      writes.sort((a, b) => (a.name === first ? -1 : 0) - (b.name === first ? -1 : 0));
+      const done: typeof writes = [];
+      try {
+        for (const write of writes) {
+          await write.run();
+          done.push(write);
+        }
+      } catch (error) {
+        for (const write of done.reverse()) await write.undo().catch(() => {});
+        throw error;
+      }
+      return change.result;
+    }),
+  );
 }

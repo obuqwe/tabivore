@@ -1,6 +1,7 @@
 /** The text a user attaches to a bug report: versions, settings, counts and recent errors, nothing personal. */
 import type { ErrorEntry } from './error-log';
 import type { GestureEntry } from './gesture-trace';
+import { scrub } from './error-text';
 
 export interface DiagnosticsInfo {
   version: string;
@@ -50,8 +51,8 @@ export function buildReport(info: DiagnosticsInfo): string {
   }
   lines.push('', info.errors.length === 0 ? 'Errors: none recorded' : `Errors (${info.errors.length}, oldest first):`);
   for (const e of info.errors) {
-    lines.push(`- ${stamp(e.at)} [${e.where}]${e.count > 1 ? ` x${e.count}` : ''} ${e.message}`);
-    if (e.stack) lines.push(...e.stack.split('\n').slice(0, 6).map((l) => `    ${l.trim()}`));
+    lines.push(`- ${stamp(e.at)} [${e.where}]${e.count > 1 ? ` x${e.count}` : ''} ${scrub(e.message)}`);
+    if (e.stack) lines.push(...scrub(e.stack).split('\n').slice(0, 6).map((l) => `    ${l.trim()}`));
   }
   return lines.join('\n');
 }

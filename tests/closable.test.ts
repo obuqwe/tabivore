@@ -19,8 +19,11 @@ describe('ClosableCache', () => {
     expect(ask).toHaveBeenCalledTimes(1);
   });
 
-  it('treats a missing reply as not closable', async () => {
-    const cache = new ClosableCache(async () => undefined);
+  it('keeps a missing reply (the worker failed) unknown, so the next swipe asks again', async () => {
+    const ask = vi.fn<() => Promise<boolean | undefined>>().mockResolvedValueOnce(undefined).mockResolvedValueOnce(false);
+    const cache = new ClosableCache(ask);
+    await cache.refresh();
+    expect(cache.closable).toBeUndefined();
     await cache.refresh();
     expect(cache.closable).toBe(false);
   });

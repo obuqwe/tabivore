@@ -79,7 +79,9 @@
     "shortcutNone": "non défini",
     "shortcutsChange": "Modifier les raccourcis…",
     "openShelf": "Ouvrir l’étagère",
-    "openShelfHint": "Ouvre directement la page de l’étagère. Pratique si vous utilisez le nouvel onglet du navigateur."
+    "openShelfHint": "Ouvre directement la page de l’étagère. Pratique si vous utilisez le nouvel onglet du navigateur.",
+    "suggestSites": "Suggérer les sites les plus visités",
+    "suggestSitesHint": "Affiche, sous les sites favoris, des sites de la liste des plus visités du navigateur. Désactivé : rien n’est suggéré et la liste n’est pas lue."
   },
   "backup": {
     "title": "Sauvegarde",
@@ -95,7 +97,10 @@
     "errFormat": "Ce n’est pas un fichier de sauvegarde d’Tabivore",
     "errVersion": "Le fichier provient d’une version plus récente de l’extension. Mettez-la à jour et réessayez",
     "errEmpty": "Le fichier ne contient rien à importer",
-    "import": "Importer depuis JSON…"
+    "import": "Importer depuis JSON…",
+    "errTooBig": "Le fichier dépasse $1 : trop gros pour une sauvegarde de cette extension",
+    "replaceConfirm": "Cela supprime ce que vous avez maintenant (sites : $1, onglets : $2, groupes : $3) et applique les réglages du fichier. Une sauvegarde de vos données actuelles est d’abord téléchargée.",
+    "replaceGo": "Télécharger la sauvegarde et remplacer"
   },
   "feedback": {
     "title": "Commentaires et diagnostic",
@@ -122,7 +127,9 @@
     "generic": "Un problème est survenu. Réessayez",
     "quota": "Espace de stockage insuffisant. Supprimez des éléments de l’étagère ou levez la limite dans les réglages",
     "enterAddress": "Saisissez l’adresse d’un site, par exemple github.com",
-    "incognito": "Les onglets de navigation privée ne peuvent pas être mis de côté sur l’étagère commune"
+    "incognito": "Les onglets de navigation privée ne peuvent pas être mis de côté sur l’étagère commune",
+    "restoreFailed": "Impossible d’ouvrir le groupe. Réessayez",
+    "noteSkipped": "Enregistré sans note : cette page ne peut pas afficher le champ de note"
   },
   "note": {
     "title": "Mettre de côté avec une note",
@@ -130,17 +137,23 @@
     "label": "Note",
     "hint": "$1 pour mettre de côté",
     "stash": "Mettre de côté",
-    "saved": "Note enregistrée"
+    "saved": "Note enregistrée",
+    "discard": "Appuyez à nouveau sur Échap pour abandonner la note",
+    "tabStashed": "Onglet mis de côté",
+    "changed": "Cette note a changé ou a été supprimée entre-temps. Votre texte reste ici ; copiez-le si besoin."
   },
   "newtab": {
     "title": "Nouvel onglet",
     "search": "Rechercher ou saisir une adresse",
-    "settings": "Réglages"
+    "settings": "Réglages",
+    "searchCantOpen": "Impossible d’ouvrir cette adresse d’ici",
+    "searchUnavailable": "La recherche n’est pas disponible pour le moment"
   },
   "sites": {
     "title": "Sites favoris",
     "edit": "Modifier $1",
-    "empty": "Ajoutez les sites que vous ouvrez le plus souvent. Ils seront toujours à portée de main et n’utiliseront pas de mémoire."
+    "empty": "Ajoutez les sites que vous ouvrez le plus souvent. Ils seront toujours à portée de main et n’utiliseront pas de mémoire.",
+    "duplicate": "Ce site est déjà dans vos favoris"
   },
   "suggest": {
     "label": "Souvent visités",
@@ -149,7 +162,8 @@
   },
   "link": {
     "edit": "Modifier le lien",
-    "exists": "Cette adresse est déjà sur l'étagère"
+    "exists": "Cette adresse est déjà sur l'étagère",
+    "changed": "Le lien a changé entre-temps. Fermez cette fenêtre et réessayez."
   },
   "site": {
     "new": "Nouveau site",
@@ -200,7 +214,11 @@
     "none": "Aucun résultat.",
     "bar": "Barre de favoris",
     "other": "Autres favoris",
-    "mobile": "Favoris sur mobile"
+    "mobile": "Favoris sur mobile",
+    "more": "Afficher la suite ($1)",
+    "firstShown": "Les $1 premiers sur $2 sont affichés. Précisez la recherche pour voir la suite.",
+    "cantOpen": "Ce favori ne peut pas être ouvert d’ici (script ou adresse de données).",
+    "cantOpenTitle": "Ne peut pas être ouvert d’ici"
   },
   "bytes": {
     "b": "$1 o",
@@ -210,14 +228,17 @@
   "plural": {
     "tabs": {
       "one": "$1 onglet",
+      "many": "$1 d’onglets",
       "other": "$1 onglets"
     },
     "hours": {
       "one": "$1 heure",
+      "many": "$1 d’heures",
       "other": "$1 heures"
     },
     "days": {
       "one": "$1 jour",
+      "many": "$1 de jours",
       "other": "$1 jours"
     }
   },
@@ -228,7 +249,10 @@
     "restored": "Rétabli",
     "moved": "Déplacé dans le groupe",
     "movedOut": "Sorti du groupe",
-    "linkMoved": "Lien déplacé dans le groupe"
+    "linkMoved": "Lien déplacé dans le groupe",
+    "undoMany": "Annuler ($1)",
+    "retry": "Réessayer",
+    "stale": "Impossible d’annuler : les données ont changé"
   },
   "bulk": {
     "tools": "Actions sur les onglets mis de côté",
@@ -242,7 +266,8 @@
     "clearAuto": "Vider l’archivage auto ($1)",
     "pick": "Sélectionner : $1",
     "selected": "Sélectionnés : $1",
-    "opened": "Ouverts : $1"
+    "opened": "Ouverts : $1",
+    "confirmOpen": "Ouvrir $1 en arrière-plan ?"
   },
   "pin": {
     "pin": "Épingler en haut",
@@ -252,7 +277,9 @@
     "added": "Ajouté au groupe « $1 »",
     "duplicate": "Le groupe « $1 » contient déjà cette page",
     "dropOut": "Déposez ici pour sortir le lien de son groupe",
-    "gone": "Ce lien n’est plus dans le groupe."
+    "gone": "Ce lien n’est plus dans le groupe.",
+    "tabGone": "Cet onglet ou ce groupe n’est plus sur l’étagère.",
+    "movedOutSearching": "Le lien est maintenant dans la liste des onglets isolés. Effacez la recherche pour le voir."
   },
   "swipe": {
     "notClosable": "Cet onglet ne se ferme pas d’un balayage : elle n’a pas été ouverte depuis un lien"

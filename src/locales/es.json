@@ -79,7 +79,9 @@
     "shortcutNone": "sin asignar",
     "shortcutsChange": "Cambiar atajos…",
     "openShelf": "Abrir el estante",
-    "openShelfHint": "Abre la página del estante directamente. Útil si usas la pestaña nueva del propio navegador."
+    "openShelfHint": "Abre la página del estante directamente. Útil si usas la pestaña nueva del propio navegador.",
+    "suggestSites": "Sugerir sitios visitados con frecuencia",
+    "suggestSitesHint": "Muestra, bajo los sitios favoritos, sitios de la lista de más visitados del navegador. Desactivado: no se sugiere nada y la lista no se lee."
   },
   "backup": {
     "title": "Copia de seguridad",
@@ -95,7 +97,10 @@
     "errFormat": "Este no es un archivo de copia de Tabivore",
     "errVersion": "El archivo es de una versión más reciente de la extensión. Actualiza la extensión e inténtalo de nuevo",
     "errEmpty": "El archivo no tiene nada que importar",
-    "import": "Importar desde JSON…"
+    "import": "Importar desde JSON…",
+    "errTooBig": "El archivo supera $1: es demasiado grande para una copia de seguridad de esta extensión",
+    "replaceConfirm": "Esto elimina lo que tienes ahora (sitios: $1, pestañas: $2, grupos: $3) y aplica los ajustes del archivo. Antes se descarga una copia de seguridad de tus datos actuales.",
+    "replaceGo": "Descargar copia y reemplazar"
   },
   "feedback": {
     "title": "Comentarios y diagnóstico",
@@ -122,7 +127,9 @@
     "generic": "Algo salió mal. Inténtalo de nuevo",
     "quota": "No hay espacio suficiente. Elimina algo del estante o quita el límite en los ajustes",
     "enterAddress": "Escribe la dirección de un sitio, por ejemplo github.com",
-    "incognito": "Las pestañas de incógnito no se pueden apartar en el estante común"
+    "incognito": "Las pestañas de incógnito no se pueden apartar en el estante común",
+    "restoreFailed": "No se pudo abrir el grupo. Inténtalo de nuevo",
+    "noteSkipped": "Guardado sin nota: esta página no puede mostrar el campo de nota"
   },
   "note": {
     "title": "Apartar con una nota",
@@ -130,17 +137,23 @@
     "label": "Nota",
     "hint": "$1 para apartar",
     "stash": "Apartar",
-    "saved": "Nota guardada"
+    "saved": "Nota guardada",
+    "discard": "Pulsa Esc otra vez para descartar la nota",
+    "tabStashed": "Pestaña guardada",
+    "changed": "Esta nota ha cambiado o se ha eliminado entre tanto. Tu texto se conserva aquí; cópialo si lo necesitas."
   },
   "newtab": {
     "title": "Nueva pestaña",
     "search": "Buscar o escribir dirección",
-    "settings": "Ajustes"
+    "settings": "Ajustes",
+    "searchCantOpen": "No se puede abrir esta dirección desde aquí",
+    "searchUnavailable": "La búsqueda no está disponible ahora"
   },
   "sites": {
     "title": "Sitios favoritos",
     "edit": "Editar $1",
-    "empty": "Añade los sitios que abres con más frecuencia. Siempre estarán a mano y no usarán memoria."
+    "empty": "Añade los sitios que abres con más frecuencia. Siempre estarán a mano y no usarán memoria.",
+    "duplicate": "Este sitio ya está en tus favoritos"
   },
   "suggest": {
     "label": "Visitados con frecuencia",
@@ -149,7 +162,8 @@
   },
   "link": {
     "edit": "Editar enlace",
-    "exists": "Esta dirección ya está en el estante"
+    "exists": "Esta dirección ya está en el estante",
+    "changed": "El enlace ha cambiado entre tanto. Cierra esta ventana e inténtalo de nuevo."
   },
   "site": {
     "new": "Nuevo sitio",
@@ -200,7 +214,11 @@
     "none": "No se encontró nada.",
     "bar": "Barra de marcadores",
     "other": "Otros marcadores",
-    "mobile": "Marcadores del móvil"
+    "mobile": "Marcadores del móvil",
+    "more": "Mostrar más ($1)",
+    "firstShown": "Se muestran los primeros $1 de $2. Acota la búsqueda para ver el resto.",
+    "cantOpen": "Este marcador no se puede abrir desde aquí (script o dirección de datos).",
+    "cantOpenTitle": "No se puede abrir desde aquí"
   },
   "bytes": {
     "b": "$1 B",
@@ -210,14 +228,17 @@
   "plural": {
     "tabs": {
       "one": "$1 pestaña",
+      "many": "$1 de pestañas",
       "other": "$1 pestañas"
     },
     "hours": {
       "one": "$1 hora",
+      "many": "$1 de horas",
       "other": "$1 horas"
     },
     "days": {
       "one": "$1 día",
+      "many": "$1 de días",
       "other": "$1 días"
     }
   },
@@ -228,7 +249,10 @@
     "restored": "Restaurado",
     "moved": "Movido al grupo",
     "movedOut": "Sacada del grupo",
-    "linkMoved": "Enlace movido al grupo"
+    "linkMoved": "Enlace movido al grupo",
+    "undoMany": "Deshacer ($1)",
+    "retry": "Reintentar",
+    "stale": "No se puede deshacer: los datos han cambiado"
   },
   "bulk": {
     "tools": "Acciones con las pestañas guardadas",
@@ -242,7 +266,8 @@
     "clearAuto": "Vaciar archivo automático ($1)",
     "pick": "Seleccionar: $1",
     "selected": "Seleccionadas: $1",
-    "opened": "Abiertas: $1"
+    "opened": "Abiertas: $1",
+    "confirmOpen": "¿Abrir $1 en segundo plano?"
   },
   "pin": {
     "pin": "Fijar arriba",
@@ -252,7 +277,9 @@
     "added": "Añadido al grupo «$1»",
     "duplicate": "El grupo «$1» ya tiene esta página",
     "dropOut": "Suelta aquí para sacar el enlace de su grupo",
-    "gone": "Ese enlace ya no está en el grupo."
+    "gone": "Ese enlace ya no está en el grupo.",
+    "tabGone": "Esta pestaña o grupo ya no está en el estante.",
+    "movedOutSearching": "El enlace está ahora en la lista de pestañas sueltas. Borra la búsqueda para verlo."
   },
   "swipe": {
     "notClosable": "Esta pestaña no se cierra deslizando: no se abrió desde un enlace"

@@ -9,21 +9,34 @@ import { domainOf, pickOpenTab, shortTitle } from './shelf';
 export async function lookupSiteTitle(url: string): Promise<string | undefined> {
   const host = domainOf(url);
 
-  const tab = pickOpenTab(await chrome.tabs.query({}), url);
-  if (tab?.title && tab.url) return shortTitle(tab.title, tab.url);
+  // Each source may fail on its own (a tab that closed, the permission taken back); the next one is still tried.
+  try {
+    const tab = pickOpenTab(await chrome.tabs.query({}), url);
+    if (tab?.title && tab.url) return shortTitle(tab.title, tab.url);
+  } catch {
+    /* no open tab to learn from */
+  }
 
-  const top = (await chrome.topSites.get()).find((site) => domainOf(site.url) === host && site.title);
-  if (top) return shortTitle(top.title, top.url);
+  try {
+    const top = (await chrome.topSites.get()).find((site) => domainOf(site.url) === host && site.title);
+    if (top) return shortTitle(top.title, top.url);
+  } catch {
+    /* no most visited list */
+  }
 
-  if (await hasHistoryAccess()) {
-    const pages = (await chrome.history.search({ text: host, maxResults: 100, startTime: 0 })).filter(
-      (page) => page.url && page.title && domainOf(page.url) === host,
-    );
-    // The front page names the site best; otherwise the most visited page.
-    const best =
-      pages.find((page) => new URL(page.url!).pathname === '/') ??
-      pages.sort((a, b) => (b.visitCount ?? 0) - (a.visitCount ?? 0))[0];
-    if (best) return shortTitle(best.title!, best.url!);
+  try {
+    if (await hasHistoryAccess()) {
+      const pages = (await chrome.history.search({ text: host, maxResults: 100, startTime: 0 })).filter(
+        (page) => page.url && page.title && domainOf(page.url) === host,
+      );
+      // The front page names the site best; otherwise the most visited page.
+      const best =
+        pages.find((page) => new URL(page.url!).pathname === '/') ??
+        pages.sort((a, b) => (b.visitCount ?? 0) - (a.visitCount ?? 0))[0];
+      if (best) return shortTitle(best.title!, best.url!);
+    }
+  } catch {
+    /* the history went away after the check */
   }
   return undefined;
 }

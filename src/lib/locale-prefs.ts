@@ -5,10 +5,20 @@ let ready: Promise<void> | undefined;
 
 /** Apply the saved language and time format. Safe to call from anywhere: it runs once. */
 export function ensureLocale(): Promise<void> {
-  ready ??= loadSettings().then((settings) => {
-    setLanguage(settings.language);
-    setTimeFormat(settings.timeFormat);
-  });
+  if (!ready) {
+    const attempt: Promise<void> = loadSettings().then(
+      (settings) => {
+        setLanguage(settings.language);
+        setTimeFormat(settings.timeFormat);
+      },
+      (error) => {
+        // A failed read must not stick: forget it, so the next caller tries again.
+        if (ready === attempt) ready = undefined;
+        throw error;
+      },
+    );
+    ready = attempt;
+  }
   return ready;
 }
 

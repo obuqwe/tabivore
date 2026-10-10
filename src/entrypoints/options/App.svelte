@@ -6,7 +6,11 @@
   import { clearErrorLog, errorLogItem, logError } from '@/lib/error-log';
   import { clearGestureLog } from '@/lib/gesture-log';
   import { FEEDBACK_URL, collectReport, downloadReport } from '@/lib/feedback';
-  import { applyImport, downloadBackup, parseBackupFile, type ImportMode } from '@/lib/backup-io';
+  import { applyImport, downloadBackup, parseBackupFile, readAll, type ImportMode } from '@/lib/backup-io';
+  import { normalizeHosts } from '@/lib/excluded-hosts';
+  import { shortcutRows, type ShortcutRow } from '@/lib/shortcuts';
+  import { canOpenShortcuts, openShortcutsPage } from '@/lib/shortcuts-page';
+  import { suggestionsEnabledItem } from '@/lib/suggestions-pref';
   import { DEFAULT_SETTINGS, STORAGE_SOFT_LIMIT, loadSettings, updateSettings, type Settings } from '@/lib/storage';
   import { cleanDensity } from '@/lib/density';
   import { openOwnPage } from '@/lib/own-page';
@@ -16,19 +20,30 @@
   let hostsText = $state('');
   let ready = $state(false);
   let used = $state(0);
-  let shortcuts = $state<{ name: string; description: string; shortcut: string }[]>([]);
+  let shortcuts = $state<ShortcutRow[]>([]);
+  let suggestTopSites = $state(true);
+  /** Limit of an imported file: a backup of tens of thousands of tabs is a few megabytes. */
+  const MAX_IMPORT_BYTES = 20 * 1024 * 1024;
 
+  // Every source is read on its own, and the page is shown whatever fails: a missing number or list must not leave it empty.
   onMount(async () => {
-    settings = await loadSettings();
-    settings.shelfDensity = cleanDensity(settings.shelfDensity);
-    settings.theme = resolveThemePref(settings.theme);
-    hostsText = settings.excludedHosts.join('\n');
-    used = await chrome.storage.local.getBytesInUse();
-    void refreshReport();
-    shortcuts = (await chrome.commands.getAll())
-      .filter((c) => c.name && !c.name.startsWith('_'))
-      .map((c) => ({ name: c.name!, description: c.description ?? '', shortcut: c.shortcut ?? '' }));
-    ready = true;
+    try {
+      settings = await loadSettings();
+      settings.shelfDensity = cleanDensity(settings.shelfDensity);
+      settings.theme = resolveThemePref(settings.theme);
+      hostsText = settings.excludedHosts.join('\n');
+    } catch (error) {
+      void logError('options', error);
+    } finally {
+      ready = true;
+    }
+    used = await chrome.storage.local.getBytesInUse().catch(() => 0);
+    suggestTopSites = await suggestionsEnabledItem.getValue().catch(() => true);
+    void refreshReport().catch(() => {});
+    shortcuts = await chrome.commands
+      .getAll()
+      .then(shortcutRows)
+      .catch(() => []);
   });
 
   let report_text = $state('');
@@ -39,6 +54,8 @@
     report_text = await collectReport();
     errorCount = (await errorLogItem.getValue()).reduce((n, e) => n + e.count, 0);
   }
+
+  const saveSuggestions = () => suggestionsEnabledItem.setValue(suggestTopSites);
 
   async function copyReport(note: string) {
     await refreshReport();
@@ -62,13 +79,10 @@
     await refreshReport();
   }
 
-  const openShortcuts = () => void chrome.tabs.create({ url: 'chrome://extensions/shortcuts' });
-
   async function save() {
-    settings.excludedHosts = hostsText
-      .split('\n')
-      .map((host) => host.trim().toLowerCase())
-      .filter(Boolean);
+    // what was pasted may be an address: keep the host name, lower case, without www and repeats
+    settings.excludedHosts = normalizeHosts(hostsText.split('\n'));
+    hostsText = settings.excludedHosts.join('\n');
     const { enabled, threshold, invertDirection, excludedHosts } = $state.snapshot(settings);
     await updateSettings({ enabled, threshold, invertDirection, excludedHosts });
   }
@@ -85,8 +99,21 @@
     const file = fileInput?.files?.[0];
     if (fileInput) fileInput.value = ''; // so the same file can be chosen again
     incoming = null;
+    confirming = null;
     if (!file) return;
-    const parsed = parseBackupFile(await file.text());
+    if (file.size > MAX_IMPORT_BYTES) {
+      report = { text: t('backup.errTooBig', formatBytes(MAX_IMPORT_BYTES)), failed: true };
+      return;
+    }
+    let text: string;
+    try {
+      text = await file.text();
+    } catch (error) {
+      void logError('options', error);
+      report = { text: t('backup.errFormat'), failed: true };
+      return;
+    }
+    const parsed = parseBackupFile(text);
     if (parsed.ok) {
       incoming = parsed.data;
       report = null;
@@ -96,11 +123,32 @@
     }
   }
 
-  async function runImport(mode: ImportMode) {
+  /** What replacing would remove, shown before it is done (null: nothing asked yet). */
+  let confirming = $state<{ sites: number; tabs: number; groups: number } | null>(null);
+
+  async function askReplace() {
+    let current: { sites: number; tabs: number; groups: number };
+    try {
+      current = countOf(await readAll());
+    } catch (error) {
+      void logError('options', error);
+      report = { text: t('backup.failed', describeSaveError(error)), failed: true };
+      incoming = null;
+      return;
+    }
+    // with nothing stored there is nothing to lose: no question and no backup
+    if (current.sites + current.tabs + current.groups === 0) await runImport('replace', false);
+    else confirming = current;
+  }
+
+  async function runImport(mode: ImportMode, backupFirst = mode === 'replace') {
     if (!incoming) return;
     const data = $state.snapshot(incoming);
     incoming = null;
+    confirming = null;
     try {
+      // a replace first hands the current data over as a file, so it can be brought back
+      if (backupFirst) await downloadBackup();
       await applyImport(data, mode);
       report = { text: mode === 'merge' ? t('backup.doneMerge') : t('backup.doneReplace'), failed: false };
       used = await chrome.storage.local.getBytesInUse();
@@ -197,6 +245,14 @@
       </div>
 
       <div class="field">
+        <label class="switch">
+          <input type="checkbox" bind:checked={suggestTopSites} onchange={saveSuggestions} />
+          <span>{t('options.suggestSites')}</span>
+        </label>
+        <small>{t('options.suggestSitesHint')}</small>
+      </div>
+
+      <div class="field">
         <span id="shortcuts-label">{t('options.shortcuts')}</span>
         <ul class="shortcuts" aria-labelledby="shortcuts-label">
           {#each shortcuts as command (command.name)}
@@ -206,7 +262,9 @@
             </li>
           {/each}
         </ul>
-        <div><button onclick={openShortcuts}>{t('options.shortcutsChange')}</button></div>
+        {#if canOpenShortcuts()}
+          <div><button onclick={() => void openShortcutsPage()}>{t('options.shortcutsChange')}</button></div>
+        {/if}
       </div>
     </section>
 
@@ -306,12 +364,20 @@
           {@const found = countOf(incoming)}
           <div class="panel">
             <span>{t('backup.found', found.sites, found.tabs, found.groups)}</span>
-            <div class="row">
-              <button class="primary" onclick={() => runImport('merge')}>{t('backup.merge')}</button>
-              <button onclick={() => runImport('replace')}>{t('backup.replace')}</button>
-              <button onclick={() => (incoming = null)}>{t('common.cancel')}</button>
-            </div>
-            <small>{t('backup.replaceHint')}</small>
+            {#if confirming}
+              <span role="alert">{t('backup.replaceConfirm', confirming.sites, confirming.tabs, confirming.groups)}</span>
+              <div class="row">
+                <button class="primary" onclick={() => runImport('replace')}>{t('backup.replaceGo')}</button>
+                <button onclick={() => (confirming = null)}>{t('common.cancel')}</button>
+              </div>
+            {:else}
+              <div class="row">
+                <button class="primary" onclick={() => runImport('merge')}>{t('backup.merge')}</button>
+                <button onclick={askReplace}>{t('backup.replace')}</button>
+                <button onclick={() => (incoming = null)}>{t('common.cancel')}</button>
+              </div>
+              <small>{t('backup.replaceHint')}</small>
+            {/if}
           </div>
         {/if}
         {#if report}

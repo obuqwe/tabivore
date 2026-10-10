@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t } from '@/lib/t';
   import { command } from '@/lib/api';
+  import { countByGroup } from '@/lib/open-tabs';
   import { colorOf, tabsCount } from '@/lib/shelf';
 
   interface OpenGroup {
@@ -13,47 +14,62 @@
   let { onerror }: { onerror: (message: string) => void } = $props();
 
   let groups = $state<OpenGroup[]>([]);
+  /** Counts the refreshes: an answer that comes after a newer one was asked for is dropped. */
+  let generation = 0;
+  let windowId: number | undefined;
 
   async function refresh() {
-    const { id: windowId } = await chrome.windows.getCurrent();
-    const found = await chrome.tabGroups.query({ windowId });
-    groups = await Promise.all(
-      found.map(async (g) => ({
-        id: g.id,
-        title: g.title ?? '',
-        color: g.color,
-        tabs: (await chrome.tabs.query({ groupId: g.id })).length,
-      })),
-    );
+    const mine = ++generation;
+    try {
+      windowId ??= (await chrome.windows.getCurrent()).id;
+      if (windowId === undefined) return;
+      // One query for the tabs of the window; the groups' sizes are counted from it.
+      const [found, tabs] = await Promise.all([chrome.tabGroups.query({ windowId }), chrome.tabs.query({ windowId })]);
+      if (mine !== generation) return;
+      const counts = countByGroup(tabs);
+      groups = found.map((g) => ({ id: g.id, title: g.title ?? '', color: g.color, tabs: counts.get(g.id) ?? 0 }));
+    } catch {
+      // the window or the API is gone (or refused): the list keeps what it had
+    }
   }
 
   $effect(() => {
+    // Firefox has no tab groups: nothing to list, and nothing to listen to.
+    if (!chrome.tabGroups) return;
     let timer: ReturnType<typeof setTimeout>;
     const soon = () => {
       clearTimeout(timer);
       timer = setTimeout(() => void refresh(), 150);
     };
     soon();
-    const events = [
-      chrome.tabGroups.onCreated,
-      chrome.tabGroups.onUpdated,
-      chrome.tabGroups.onRemoved,
-      chrome.tabs.onCreated,
-      chrome.tabs.onRemoved,
-      chrome.tabs.onUpdated,
-      chrome.tabs.onAttached,
-      chrome.tabs.onDetached,
-    ] as chrome.events.Event<() => void>[];
-    for (const event of events) event.addListener(soon);
+    /** Events of other windows do not change this window's groups. */
+    const here = (id: number | undefined) => windowId === undefined || id === undefined || id === windowId;
+    const listeners: Array<[chrome.events.Event<(...args: any[]) => void>, (...args: any[]) => void]> = [
+      [chrome.tabGroups.onCreated, (g: chrome.tabGroups.TabGroup) => here(g.windowId) && soon()],
+      [chrome.tabGroups.onUpdated, (g: chrome.tabGroups.TabGroup) => here(g.windowId) && soon()],
+      [chrome.tabGroups.onRemoved, (g: chrome.tabGroups.TabGroup) => here(g.windowId) && soon()],
+      [chrome.tabs.onCreated, (tab: chrome.tabs.Tab) => here(tab.windowId) && soon()],
+      [chrome.tabs.onRemoved, (_id: number, info: { windowId: number }) => here(info?.windowId) && soon()],
+      // only a change of the group matters here: titles and loading states of tabs change all the time
+      [chrome.tabs.onUpdated, (_id: number, change: { groupId?: number }, tab: chrome.tabs.Tab) => change.groupId !== undefined && here(tab.windowId) && soon()],
+      [chrome.tabs.onAttached, (_id: number, info: { newWindowId: number }) => here(info?.newWindowId) && soon()],
+      [chrome.tabs.onDetached, (_id: number, info: { oldWindowId: number }) => here(info?.oldWindowId) && soon()],
+    ];
+    for (const [event, listener] of listeners) event.addListener(listener);
     return () => {
       clearTimeout(timer);
-      for (const event of events) event.removeListener(soon);
+      generation += 1; // an answer still on its way is for a page that is gone
+      for (const [event, listener] of listeners) event.removeListener(listener);
     };
   });
 
   async function stash(id: number) {
-    const result = await command({ type: 'stash-group', groupId: id });
-    if (!result.ok) onerror(result.error ?? '');
+    try {
+      const result = await command({ type: 'stash-group', groupId: id });
+      if (!result.ok) onerror(result.error || t('err.generic'));
+    } catch {
+      onerror(t('err.generic'));
+    }
   }
 </script>
 

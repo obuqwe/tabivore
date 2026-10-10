@@ -1,12 +1,12 @@
 <script lang="ts">
   import { t } from '@/lib/t';
   import { announce } from '@/lib/announce.svelte';
-  import { notifyFailure } from '@/lib/undo.svelte';
+  import { notifyFailure, saveOrNotify } from '@/lib/undo.svelte';
   import { openOrSwitch } from '@/lib/open-page';
   import { logError } from '@/lib/error-log';
   import { onKeydown } from '@/lib/reorder';
+  import { tick } from 'svelte';
   import {
-    addNote,
     autoArchivedIds,
     clip,
     describeSaveError,
@@ -14,16 +14,15 @@
     editStashedTab,
     formatFullDate,
     formatSavedAt,
-    groupsWithPage,
     moveBeforeInPart,
     NOTE_MAX,
     pinnedFirst,
-    setAnnotationNote,
     setPinned,
     stepInPart,
     tabMatches,
     tabsCount,
     urlTaken,
+    type Annotation,
     type StashedGroup,
     type StashedGroupTab,
     type StashedTab,
@@ -31,8 +30,9 @@
   import { submitKeyLabel } from '@/lib/platform';
   import { stashedGroupsItem, stashedTabsItem, updateItem } from '@/lib/shelf-storage';
   import { addTabToGroup, deleteAnnotation, deleteTabs } from '@/lib/shelf-actions';
-  import { openUrls } from '@/lib/open-tabs';
-  import { TAB_DRAG_TYPE } from '@/lib/drag';
+  import { applyNoteEdit, editingAfterRemoval, groupNamesByPage, pageKey } from '@/lib/shelf-edit';
+  import { OPEN_CONFIRM_AT, openUrls } from '@/lib/open-tabs';
+  import { onDragFinished, TAB_DRAG_TYPE } from '@/lib/drag';
   import { stored } from '@/lib/stored.svelte';
   import { cleanDensity } from '@/lib/density';
   import { useSetting } from '@/lib/settings.svelte';
@@ -68,9 +68,29 @@
   }
   const urlsOf = (ids: string[]) => shown.filter((tab) => ids.includes(tab.id)).map((tab) => tab.url);
 
-  async function openMany(urls: string[]) {
-    const n = await openUrls(urls);
-    announce(t('bulk.opened', tabsCount(n)));
+  // Nothing left to select (the last tab was removed, or the search matches none): leave the selection mode.
+  $effect(() => {
+    if (selecting && shown.length === 0) endSelecting();
+  });
+
+  /** The addresses waiting for the user's yes: opening dozens of tabs at once is asked about first. */
+  let confirmOpen = $state<string[] | null>(null);
+  let openBusy = $state(false);
+
+  async function openMany(urls: string[], confirmed = false) {
+    if (openBusy || urls.length === 0) return;
+    if (urls.length > OPEN_CONFIRM_AT && !confirmed) {
+      confirmOpen = urls;
+      return;
+    }
+    confirmOpen = null;
+    openBusy = true;
+    try {
+      const n = await openUrls(urls);
+      announce(t('bulk.opened', tabsCount(n)));
+    } finally {
+      openBusy = false;
+    }
   }
 
   function removeMany(ids: string[]) {
@@ -78,16 +98,17 @@
     void deleteTabs(ids);
   }
 
-  /** Titles of the groups that hold this page, joined for the "Also in" line. */
-  const groupNames = (url: string): string =>
-    groupsWithPage(groups.value, url)
-      .map((g) => g.title || t('common.untitled'))
-      .join(', ');
+  /** Page -> titles of the groups that hold it, joined for the "Also in" line; built once per change of the groups. */
+  const namesByPage = $derived(groupNamesByPage(groups.value, t('common.untitled')));
+  const groupNames = (url: string): string => {
+    const key = pageKey(url);
+    return key === undefined ? '' : (namesByPage.get(key) ?? '');
+  };
 
   /** Entries whose quotes and notes are shown in full; the rest show a one-line preview. */
   let opened = $state<string[]>([]);
   /** The note being written: one annotation of a tab by position, or a new one ('new'). */
-  let editing = $state<{ id: string; at: number | 'new' } | null>(null);
+  let editing = $state<{ id: string; at: number | 'new'; original: string; quote: string | undefined } | null>(null);
   let draft = $state('');
   let error = $state('');
   let linkEditing = $state<string | null>(null);
@@ -97,11 +118,25 @@
   /** Positions in a filtered list are misleading, so reordering is off while searching. */
   const reorderable = $derived(query.trim() === '' && !selecting);
 
+  // A drag can end without a row hearing of it (dropped elsewhere, Escape): the marks must not stay.
+  $effect(() => {
+    if (dragFrom === null) return;
+    return onDragFinished(() => (dragFrom = dropAt = null));
+  });
+
+  /** A tab stays in its own part: pinned ones among the pinned, the others among the others (see moveBeforeInPart). */
+  function canDropOn(id: string): boolean {
+    if (dragFrom === null || dragFrom === id) return false;
+    const from = tabs.value.find((x) => x.id === dragFrom);
+    const to = tabs.value.find((x) => x.id === id);
+    return !!from && !!to && !from.pinned === !to.pinned;
+  }
+
   function drop(event: DragEvent, id: string) {
     event.preventDefault();
     const from = dragFrom; // the update runs later, after the drag state below is reset
     dragFrom = dropAt = null;
-    if (from !== null && from !== id) void updateItem(stashedTabsItem, (list) => moveBeforeInPart(list, from, id));
+    if (from !== null && from !== id) void saveOrNotify(() => updateItem(stashedTabsItem, (list) => moveBeforeInPart(list, from, id)));
   }
 
   /** The control to focus once the list is drawn again: moving a focused item drops the focus. */
@@ -124,8 +159,12 @@
       return;
     }
     refocus = from;
-    void updateItem(stashedTabsItem, (current) => stepInPart(current, id, delta));
-    announce(t('reorder.moved', title, index + delta + 1, list.length));
+    const place = index + delta + 1;
+    // Said and focused only once the move is written; a failure is reported next to the undo offers.
+    void saveOrNotify(() => updateItem(stashedTabsItem, (current) => stepInPart(current, id, delta))).then((saved) => {
+      if (saved) announce(t('reorder.moved', title, place, list.length));
+      else if (refocus === from) refocus = null;
+    });
   }
 
   /** Alt+ArrowUp / Alt+ArrowDown move the tab; typing in a note keeps its own keys. */
@@ -140,15 +179,18 @@
 
   async function saveLink(id: string, link: StashedGroupTab): Promise<string | undefined> {
     let taken = false;
+    let found = false;
     try {
       await updateItem(stashedTabsItem, (list) => {
+        found = list.some((x) => x.id === id);
         taken = urlTaken(list, id, link.url);
-        return taken ? list : editStashedTab(list, id, link);
+        return !found || taken ? list : editStashedTab(list, id, link);
       });
     } catch (e) {
       void logError('newtab', e);
       return describeSaveError(e);
     }
+    if (!found) return t('link.changed');
     if (taken) return t('link.exists');
     linkEditing = null;
   }
@@ -160,35 +202,53 @@
 
   const remove = (id: string) => void deleteTabs([id]);
 
-  const pin = (tab: StashedTab) => void updateItem(stashedTabsItem, (list) => setPinned(list, tab.id, !tab.pinned));
+  const pin = (tab: StashedTab) => void saveOrNotify(() => updateItem(stashedTabsItem, (list) => setPinned(list, tab.id, !tab.pinned)));
 
-  const change = (id: string, fn: (tab: StashedTab) => StashedTab) =>
-    updateItem(stashedTabsItem, (list) => list.map((tab) => (tab.id === id ? fn(tab) : tab)));
+  /** Does the open editor hold text that was typed and is not saved? */
+  const unsaved = (): boolean => !!editing && draft.trim() !== '' && draft !== editing.original;
 
-  /** The text the editor was opened with, to tell an unchanged note from an edited one. */
-  let original = '';
-
-  function edit(id: string, at: number | 'new', note: string | undefined) {
-    editing = { id, at };
-    original = note ?? '';
-    draft = note ?? '';
+  function edit(id: string, at: number | 'new', annotation: Annotation | undefined) {
+    // A note that could not be saved stays open with its error: another pencil must not wipe the text.
+    if (editing && error && (editing.id !== id || editing.at !== at) && unsaved()) return;
+    editing = { id, at, original: annotation?.note ?? '', quote: annotation?.quote };
+    draft = annotation?.note ?? '';
     error = '';
     if (!opened.includes(id)) opened = [...opened, id];
   }
 
-  async function saveNote() {
+  /**
+   * Write the note. It goes to the annotation it was opened on (same quote) and nowhere else: when the tab
+   * or the annotation is no longer there the text is not written, it stays in the editor with a message.
+   * Returns whether it was written.
+   */
+  async function saveNote(): Promise<boolean> {
     const current = editing;
-    if (!current) return;
-    const { id, at } = current;
+    if (!current) return false;
     const text = draft;
+    /** Open the editor again with the text: a click on another pencil meanwhile must not have taken it away. */
+    const keep = (message: string): false => {
+      editing = current;
+      draft = text;
+      error = message;
+      if (!opened.includes(current.id)) opened = [...opened, current.id];
+      return false;
+    };
+    const outcome = { status: 'missing' as 'ok' | 'missing' | 'changed' };
     try {
-      await change(id, (tab) => (at === 'new' ? addNote(tab, text) : setAnnotationNote(tab, at, text)));
-      // A click on another pencil may have opened a different editor meanwhile: leave that one open.
-      if (editing === current) editing = null;
+      await updateItem(stashedTabsItem, (list) => {
+        const result = applyNoteEdit(list, current.id, current.at, current.quote, text);
+        outcome.status = result.status;
+        return result.list;
+      });
     } catch (e) {
       void logError('newtab', e);
-      error = describeSaveError(e);
+      return keep(describeSaveError(e));
     }
+    if (outcome.status !== 'ok') return keep(t('note.changed'));
+    // A click on another pencil may have opened a different editor meanwhile: leave that one open.
+    if (editing === current) editing = null;
+    announce(t('note.saved'));
+    return true;
   }
 
   /**
@@ -197,14 +257,11 @@
    */
   function leaveEditor() {
     if (!editing) return;
-    const keep = draft.trim() !== '' && draft !== original;
-    if (!keep) {
+    if (!unsaved()) {
       editing = null;
       return;
     }
-    void saveNote().then(() => {
-      if (!error) announce(t('note.saved'));
-    });
+    void saveNote();
   }
 
   $effect(() => {
@@ -234,12 +291,20 @@
     moving = null;
     const name = group.title || t('common.untitled');
     const result = await addTabToGroup(tab.id, group.id);
-    if (result === 'added') announce(t('dnd.added', name));
-    else if (result === 'duplicate') notifyFailure(t('dnd.duplicate', name));
+    if (result === 'added') {
+      announce(t('dnd.added', name));
+      return;
+    }
+    if (result === 'duplicate') notifyFailure(t('dnd.duplicate', name));
+    else if (result === 'missing') notifyFailure(t('dnd.tabGone'));
+    // The list of groups was closed with the button the focus was on: it goes back to that button.
+    await tick();
+    document.querySelector<HTMLElement>(`[data-shelf-kind="tab"][data-shelf-id="${CSS.escape(tab.id)}"] [data-act="moveToGroup"]`)?.focus();
   }
 
+  /** Another annotation's open editor (and its text) is left alone; the one of this annotation closes. */
   const dropAnnotation = (id: string, at: number) => {
-    editing = null;
+    editing = editingAfterRemoval(editing, id, at);
     void deleteAnnotation(id, at);
   };
 
@@ -285,20 +350,29 @@
       {#if selecting}
         <span class="muted" role="status">{t('bulk.selected', chosen.length)}</span>
         <button onclick={pickAll}>{allChosen ? t('bulk.none') : t('bulk.all')}</button>
-        <button disabled={chosen.length === 0} onclick={() => void openMany(urlsOf(chosen))}>{t('bulk.open')}</button>
+        <button disabled={chosen.length === 0 || openBusy} onclick={() => void openMany(urlsOf(chosen))}>{t('bulk.open')}</button>
         <button class="danger" disabled={chosen.length === 0} onclick={() => removeMany(chosen)}>{t('bulk.delete')}</button>
         <button onclick={endSelecting}>{t('bulk.done')}</button>
       {:else}
-        <button onclick={() => void openMany(shown.map((tab) => tab.url))}>{t('bulk.openAll', shown.length)}</button>
+        <button disabled={openBusy} onclick={() => void openMany(shown.map((tab) => tab.url))}>{t('bulk.openAll', shown.length)}</button>
         {#if autoIds.length > 0}
           <button onclick={() => removeMany(autoIds)}>{t('bulk.clearAuto', autoIds.length)}</button>
         {/if}
         <button onclick={() => (selecting = true)}>{t('bulk.select')}</button>
       {/if}
     </div>
+    {#if confirmOpen}
+      <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+      <div class="confirm" role="group" aria-label={t('bulk.tools')} onkeydown={(e) => e.key === 'Escape' && (confirmOpen = null)}>
+        <span>{t('bulk.confirmOpen', tabsCount(confirmOpen.length))}</span>
+        <button class="primary" use:focusFirst disabled={openBusy} onclick={() => void openMany(confirmOpen ?? [], true)}>{t('common.open')}</button>
+        <button onclick={() => (confirmOpen = null)}>{t('common.cancel')}</button>
+      </div>
+    {/if}
   </div>
   <div role="list">
     {#each shown as tab (tab.id)}
+      {@const names = groupNames(tab.url)}
       <div
         class="item"
         role="listitem"
@@ -309,7 +383,11 @@
         class:over={dropAt === tab.id && dragFrom !== tab.id}
         class:dragging={dragFrom === tab.id}
         ondragover={(e) => {
-          if (dragFrom === null) return;
+          // No drop here, no highlight: it is the pinned border or the tab itself.
+          if (!canDropOn(tab.id)) {
+            if (dropAt === tab.id) dropAt = null;
+            return;
+          }
           e.preventDefault();
           dropAt = tab.id;
         }}
@@ -349,8 +427,8 @@
               <span class="muted ellipsis block meta" title={formatFullDate(tab.savedAt)}>
                 {domainOf(tab.url)} · {formatSavedAt(tab.savedAt)}{tab.source === 'auto' ? ` · ${t('stashed.auto')}` : ''}
               </span>
-              {#if groupNames(tab.url)}
-                <span class="muted ellipsis block also">{t('stashed.inGroup', groupNames(tab.url))}</span>
+              {#if names}
+                <span class="muted ellipsis block also">{t('stashed.inGroup', names)}</span>
               {/if}
               {#if detailed && !opened.includes(tab.id)}
                 {@const quote = tab.annotations?.find((a) => a.quote)?.quote}
@@ -451,7 +529,7 @@
                 <p class="note">{annotation.note}</p>
               {/if}
               <div class="annact">
-                <button class="icon" data-act="editNote" aria-label={annotation.note ? t('entry.editNote', label(tab)) : t('entry.addNote', label(tab))} title={annotation.note ? t('stashed.editNote') : t('stashed.addNote')} onclick={() => edit(tab.id, at, annotation.note)}>
+                <button class="icon" data-act="editNote" aria-label={annotation.note ? t('entry.editNote', label(tab)) : t('entry.addNote', label(tab))} title={annotation.note ? t('stashed.editNote') : t('stashed.addNote')} onclick={() => edit(tab.id, at, annotation)}>
                   <Icon name="pencil" size={12} />
                 </button>
                 <button class="icon" data-act="removeAnnotation" aria-label={t('entry.removeAnnotation', label(tab))} title={t('stashed.removeAnnotation')} onclick={() => dropAnnotation(tab.id, at)}>
@@ -475,6 +553,8 @@
 
 <style>
   .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin: 4px 0; }
+  .confirm { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; }
+  .confirm button { padding: 3px 9px; }
   .label { margin: 0 0 0 8px; }
   .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; }
   .tools button { padding: 3px 9px; }

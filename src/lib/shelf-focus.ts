@@ -19,7 +19,7 @@ function focusLost(): boolean {
 }
 
 /** Call `fn` on the next frames until it returns true, at most FRAMES times. */
-function whenDrawn(fn: () => boolean): void {
+export function whenDrawn(fn: () => boolean): void {
   let left = FRAMES;
   const tick = () => {
     if (fn() || --left <= 0) return;
@@ -29,7 +29,7 @@ function whenDrawn(fn: () => boolean): void {
 }
 
 /** The shelf's search field, or its heading when there is nothing to search (the heading takes focus with tabindex -1). */
-function fallback(): HTMLElement | null {
+export function fallback(): HTMLElement | null {
   return document.querySelector<HTMLElement>('[data-shelf-search]') ?? document.getElementById('shelf-title');
 }
 
@@ -40,6 +40,18 @@ function control(container: Element | null, act: string): HTMLElement | null {
 
 /** The `data-act` of the control that has the focus now, which is the one that was just used. */
 const currentAct = (): string => document.activeElement?.closest('[data-act]')?.getAttribute('data-act') ?? 'open';
+
+/**
+ * Entries already planned to go (removed a moment ago, maybe not yet gone from the page), so that a second
+ * removal in a row does not pick one of them as the place for the focus. They are forgotten after a while.
+ */
+const PENDING_MS = 2000;
+const pending = new Map<string, number>();
+const pendingKey = (kind: Kind, id: string): string => `${kind}:${id}`;
+const isPending = (kind: Kind, id: string, now: number): boolean => (pending.get(pendingKey(kind, id)) ?? 0) > now;
+
+/** Counts the plans that began to move the focus; only the newest of two overlapping plans may do it. */
+let latestRun = 0;
 
 /**
  * Call before removing entries of `kind`. Returns a function to call once the removal is saved: it waits
@@ -53,7 +65,10 @@ export function planAfterRemoval(kind: Kind, ids: string[]): () => void {
   const marks = all.map((el, i) => (gone.has(el.dataset.shelfId ?? '') ? i : -1)).filter((i) => i >= 0);
   const first = marks[0] ?? -1;
   const last = marks[marks.length - 1] ?? -1;
-  const survivor = (list: HTMLElement[]) => list.find((el) => !gone.has(el.dataset.shelfId ?? ''));
+  const now = Date.now();
+  const survivor = (list: HTMLElement[]) =>
+    list.find((el) => !gone.has(el.dataset.shelfId ?? '') && !isPending(kind, el.dataset.shelfId ?? '', now));
+  for (const id of gone) pending.set(pendingKey(kind, id), now + PENDING_MS);
   const next = last >= 0 ? survivor(all.slice(last + 1)) : undefined;
   const previous = first >= 0 ? survivor(all.slice(0, first).reverse()) : undefined;
   const target = next ?? previous;
@@ -61,7 +76,9 @@ export function planAfterRemoval(kind: Kind, ids: string[]): () => void {
   const act = currentAct();
 
   return () => {
+    const run = ++latestRun;
     whenDrawn(() => {
+      if (run !== latestRun) return true; // a newer removal took over: it knows the entries that are gone by now
       if ([...gone].some((id) => entry(kind, id))) return false; // not redrawn yet
       if (!focusLost()) return true;
       const node = (nextId ? control(entry(kind, nextId), act) : null) ?? fallback();
@@ -83,7 +100,9 @@ export function planAfterAnnotationRemoval(tabId: string, at: number): () => voi
   const count = document.querySelectorAll(`[data-ann-tab="${esc(tabId)}"]`).length;
   const act = currentAct();
   return () => {
+    const run = ++latestRun;
     whenDrawn(() => {
+      if (run !== latestRun) return true;
       if (document.querySelectorAll(`[data-ann-tab="${esc(tabId)}"]`).length >= count && count > 0) return false;
       if (!focusLost()) return true;
       const left = count - 1;

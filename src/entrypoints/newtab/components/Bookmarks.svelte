@@ -5,7 +5,11 @@
   import { stored } from '@/lib/stored.svelte';
   import Favicon from '@/lib/ui/Favicon.svelte';
   import Icon from '@/lib/ui/Icon.svelte';
+  import BookmarkLink from './BookmarkLink.svelte';
   import BookmarkNode from './BookmarkNode.svelte';
+
+  /** How many search results are drawn; when there are more, the list says so. */
+  const MAX_RESULTS = 50;
 
   type Node = chrome.bookmarks.BookmarkTreeNode;
 
@@ -14,17 +18,25 @@
   let roots = $state<Node[]>([]);
   let query = $state('');
   let results = $state<Node[]>([]);
+  let found = $state(0);
+  /** Grows with every reload of the tree, so a search is repeated when the bookmarks changed under it. */
+  let revision = $state(0);
 
   async function load() {
-    const [tree] = await chrome.bookmarks.getTree();
-    roots = (tree?.children ?? []).filter((root) => (root.children?.length ?? 0) > 0 || root.id === '1');
+    try {
+      const [tree] = await chrome.bookmarks.getTree();
+      roots = (tree?.children ?? []).filter((root) => (root.children?.length ?? 0) > 0 || root.id === '1');
+      revision++;
+    } catch {
+      /* the tree stays as it was */
+    }
   }
 
   $effect(() => {
     let timer: ReturnType<typeof setTimeout>;
     const soon = () => {
       clearTimeout(timer);
-      timer = setTimeout(() => void load(), 100);
+      timer = setTimeout(() => void load(), 250); // one reload for a burst of events (an import, a sync)
     };
     soon();
     const events = [
@@ -43,14 +55,22 @@
 
   $effect(() => {
     const text = query.trim();
+    void revision;
     if (!text) {
       results = [];
+      found = 0;
       return;
     }
     let current = true;
-    void chrome.bookmarks.search(text).then((found) => {
-      if (current) results = found.filter((node) => node.url).slice(0, 50);
-    });
+    void chrome.bookmarks
+      .search(text)
+      .then((nodes) => {
+        if (!current) return;
+        const links = nodes.filter((node) => node.url);
+        found = links.length;
+        results = links.slice(0, MAX_RESULTS);
+      })
+      .catch(() => {});
     return () => {
       current = false;
     };
@@ -72,16 +92,19 @@
   <div class="card tree">
     {#if query.trim()}
       {#each results as node (node.id)}
-        <a class="row" href={node.url} title={node.url}>
+        <BookmarkLink url={node.url!} class="row">
           <Favicon url={node.url!} title={node.title} size={16} />
           <span class="grow">
             <span class="ellipsis block">{node.title || node.url}</span>
             <span class="muted ellipsis block">{domainOf(node.url!)}</span>
           </span>
-        </a>
+        </BookmarkLink>
       {:else}
         <p class="empty">{t('bookmarks.none')}</p>
       {/each}
+      {#if found > results.length}
+        <p class="muted capped" role="status">{t('bookmarks.firstShown', results.length, found)}</p>
+      {/if}
     {:else}
       {#each roots as root (root.id)}
         <BookmarkNode node={root} open={openFolders.value} ontoggle={toggle} root />
@@ -100,4 +123,5 @@
   }
   .tree { padding: 6px; }
   .block { display: block; }
+  .capped { margin: 6px 8px 2px; }
 </style>

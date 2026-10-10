@@ -1,6 +1,8 @@
 <script lang="ts">
   import { t } from '@/lib/t';
   import { newId, shortTitle, suggestSites, type Site, type Suggestion, type TopSite } from '@/lib/shelf';
+  import { addSuggested, dismissHost, tileFromTopSite } from '@/lib/site-list';
+  import { suggestionsEnabledItem } from '@/lib/suggestions-pref';
   import { dismissedSuggestionsItem, sitesItem, updateItem } from '@/lib/shelf-storage';
   import { stored } from '@/lib/stored.svelte';
   import Favicon from '@/lib/ui/Favicon.svelte';
@@ -10,20 +12,34 @@
 
   let top = $state<TopSite[]>([]);
   const dismissed = stored(dismissedSuggestionsItem, []);
+  // On unless the user turned it off in the settings; the list is not even asked for while it is off.
+  const enabled = stored(suggestionsEnabledItem, true);
 
   $effect(() => {
-    void chrome.topSites.get().then((found) => (top = found));
+    if (!enabled.ready || !enabled.value) {
+      top = [];
+      return;
+    }
+    let current = true;
+    void chrome.topSites
+      .get()
+      .then((found) => current && (top = found))
+      .catch(() => {});
+    return () => {
+      current = false;
+    };
   });
 
   // Derived from the permanent sites, so a site leaves the suggestions as soon as it is added.
-  const suggestions = $derived(suggestSites(top, sites, dismissed.value));
+  const suggestions = $derived(enabled.ready && enabled.value ? suggestSites(top, sites, dismissed.value) : []);
 
   function add(site: Suggestion) {
-    const tile: Site = { id: newId(), title: shortTitle(site.title, site.url), url: site.url };
-    void updateItem(sitesItem, (list) => [...list, tile]);
+    // the origin of the visited page, not the page itself; checked against the stored list, so a double click adds one tile
+    const tile = tileFromTopSite(site, shortTitle(site.title, site.url), newId());
+    if (tile) void updateItem(sitesItem, (list) => addSuggested(list, tile));
   }
 
-  const dismiss = (site: Suggestion) => void updateItem(dismissedSuggestionsItem, (hosts) => [...hosts, site.host]);
+  const dismiss = (site: Suggestion) => void updateItem(dismissedSuggestionsItem, (hosts) => dismissHost(hosts, site.host));
 </script>
 
 {#if suggestions.length > 0}
