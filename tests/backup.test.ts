@@ -105,6 +105,15 @@ describe('backup file', () => {
     expect(cleanSettings('x', DEFAULTS)).toEqual({});
   });
 
+  it('keeps a theme that is a system one or a palette that exists, and drops the rest', () => {
+    expect(cleanSettings({ theme: 'nord' }, DEFAULTS)).toEqual({ theme: 'nord' });
+    expect(cleanSettings({ theme: 'nord-light' }, DEFAULTS)).toEqual({ theme: 'nord-light' });
+    expect(cleanSettings({ theme: 'light' }, DEFAULTS)).toEqual({ theme: 'light' });
+    expect(cleanSettings({ theme: 'removed-palette' }, DEFAULTS)).toEqual({});
+    expect(cleanSettings({ theme: 7 }, DEFAULTS)).toEqual({});
+    expect(cleanSettings({ theme: '__proto__' }, DEFAULTS)).toEqual({});
+  });
+
   it('keeps the shelf size only when it is one of the three', () => {
     const withDensity = { shelfDensity: 'standard' };
     expect(cleanSettings({ shelfDensity: 'detailed' }, withDensity)).toEqual({ shelfDensity: 'detailed' });

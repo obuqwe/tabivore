@@ -166,7 +166,7 @@ export default defineContentScript({
           quote,
           anchor: selectionAnchor(),
           texts: message.texts,
-          theme: message.theme,
+          colorScheme: message.colorScheme,
           onsave: async (note) => {
             try {
               const reply = await chrome.runtime.sendMessage<ContentMessage, CommandResult>({

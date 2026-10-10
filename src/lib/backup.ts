@@ -13,6 +13,7 @@ import {
   type StashedTab,
 } from './shelf';
 import { SHELF_DENSITIES } from './density';
+import { isThemePref } from './palettes';
 
 export const BACKUP_APP = 'tabivore';
 /** What the files exported before the rename say; they are still accepted. */
@@ -119,7 +120,6 @@ export function cleanSettings(raw: unknown, defaults: Record<string, unknown>): 
   if (!isRecord(raw)) return {};
   const allowed: Record<string, readonly unknown[]> = {
     language: ['auto', 'en', 'ru', 'es', 'fr', 'zh_CN', 'ja'],
-    theme: ['auto', 'light', 'dark'],
     timeFormat: ['auto', '24h', '12h'],
     shelfDensity: SHELF_DENSITIES,
   };
@@ -128,6 +128,7 @@ export function cleanSettings(raw: unknown, defaults: Record<string, unknown>): 
     const value = raw[key];
     if (value === undefined || typeof value !== typeof fallback) continue;
     if (allowed[key] && !allowed[key].includes(value)) continue;
+    if (key === 'theme' && !isThemePref(value)) continue; // auto, light, dark or a palette that exists
     if (typeof value === 'number' && !(Number.isFinite(value) && value > 0)) continue;
     if (Array.isArray(fallback)) continue; // lists are handled below
     out[key] = value;

@@ -10,6 +10,7 @@
   import { DEFAULT_SETTINGS, STORAGE_SOFT_LIMIT, loadSettings, updateSettings, type Settings } from '@/lib/storage';
   import { cleanDensity } from '@/lib/density';
   import { openOwnPage } from '@/lib/own-page';
+  import { PALETTE_FAMILIES, resolveThemePref } from '@/lib/palettes';
 
   let settings = $state<Settings>({ ...DEFAULT_SETTINGS });
   let hostsText = $state('');
@@ -20,6 +21,7 @@
   onMount(async () => {
     settings = await loadSettings();
     settings.shelfDensity = cleanDensity(settings.shelfDensity);
+    settings.theme = resolveThemePref(settings.theme);
     hostsText = settings.excludedHosts.join('\n');
     used = await chrome.storage.local.getBytesInUse();
     void refreshReport();
@@ -226,11 +228,33 @@
       <label class="row between">
         {t('options.theme')}
         <select bind:value={settings.theme} onchange={() => updateSettings({ theme: settings.theme })}>
-          <option value="auto">{t('options.themeAuto')}</option>
-          <option value="light">{t('options.themeLight')}</option>
-          <option value="dark">{t('options.themeDark')}</option>
+          <optgroup label={t('options.themeGroupSystem')}>
+            <option value="auto">{t('options.themeAuto')}</option>
+            <option value="light">{t('options.themeLight')}</option>
+            <option value="dark">{t('options.themeDark')}</option>
+          </optgroup>
+          {#each PALETTE_FAMILIES as family (family.name)}
+            <optgroup label={family.name}>
+              {#each family.palettes as palette (palette.id)}
+                <option value={palette.id}>{palette.name}</option>
+              {/each}
+            </optgroup>
+          {/each}
         </select>
       </label>
+
+      <div class="field">
+        <h3 class="sub">{t('options.themeCredits')}</h3>
+        <small>{t('options.themeCreditsHint')}</small>
+        <ul class="credits">
+          {#each PALETTE_FAMILIES as family (family.name)}
+            <li>
+              <a href={family.url} target="_blank" rel="noopener noreferrer">{family.name}</a>
+              <span class="muted-text">{family.author} · {family.license}</span>
+            </li>
+          {/each}
+        </ul>
+      </div>
 
       <label class="row between">
         {t('options.timeFormat')}
@@ -320,4 +344,7 @@
 <style>
   /* A sub-heading inside a section: it keeps the look of the old bold label. */
   .sub { margin: 0; font-size: inherit; font-weight: 700; }
+  .credits { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+  .credits li { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+  .muted-text { color: var(--muted); font-size: 13px; }
 </style>

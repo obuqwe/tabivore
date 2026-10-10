@@ -2,24 +2,25 @@
 
 :root {
   color-scheme: light dark;
-  /* The palette of the icon: pine green, copper, cream, sage. */
-  --bg: light-dark(#fdf6e4, #141f18);
+  /* The names are those of the shared tokens (see lib/palettes.ts): a color scheme chosen in the settings overrides them all.
+     The values: the palette of the icon, pine green, copper, cream, sage. */
+  --page: light-dark(#fdf6e4, #141f18);
   --card: light-dark(#fffcf4, #1c2c21);
-  --fg: light-dark(#21382a, #f6ecd2);
+  --text: light-dark(#21382a, #f6ecd2);
   /* 4.5:1 or more on the page and on the card, in both themes */
   --muted: light-dark(#5f6e61, #a3b2a2);
-  --line: light-dark(#eadfc4, #2e4535);
+  --border: light-dark(#eadfc4, #2e4535);
   --accent: light-dark(#b8672f, #dc8e58);
-  --pine: #25412d;
-  --on-pine: #fef1d4;
+  --accent-solid: #25412d;
+  --on-solid: #fef1d4;
   --font: 'Nunito Sans', -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
   --danger: light-dark(#c2392f, #ff7d72);
 }
 * { box-sizing: border-box; }
 body {
   margin: 0;
-  background: var(--bg);
-  color: var(--fg);
+  background: var(--page);
+  color: var(--text);
   font: 400 14px/1.5 var(--font);
 }
 main {
@@ -37,7 +38,7 @@ h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
   gap: 18px;
   padding: 20px;
   background: var(--card);
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   border-radius: 14px;
 }
 h2 {
@@ -53,6 +54,7 @@ h2 {
 .field { display: grid; gap: 6px; }
 .switch { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; }
 .switch input { margin-top: 4px; }
+a { color: var(--accent); }
 small { color: var(--muted); font-size: 13px; line-height: 1.45; }
 strong { font-weight: 700; }
 input[type='range'] { width: 100%; accent-color: var(--accent); }
@@ -60,41 +62,41 @@ input[type='checkbox'] { accent-color: var(--accent); width: 16px; height: 16px;
 textarea {
   font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
   color: inherit;
-  background: var(--bg);
-  border: 1px solid var(--line);
+  background: var(--page);
+  border: 1px solid var(--border);
   border-radius: 8px;
   padding: 8px 10px;
   resize: vertical;
 }
 select {
-  font: inherit; font-weight: 600; color: inherit; background: var(--bg);
-  border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px;
+  font: inherit; font-weight: 600; color: inherit; background: var(--page);
+  border: 1px solid var(--border); border-radius: 8px; padding: 4px 8px;
 }
 select:disabled { opacity: 0.5; }
 .indent { margin-left: 26px; }
 button {
   font: inherit; font-weight: 600; color: inherit; background: transparent;
-  border: 1px solid var(--line); border-radius: 8px; padding: 5px 14px; cursor: pointer;
+  border: 1px solid var(--border); border-radius: 8px; padding: 5px 14px; cursor: pointer;
 }
 button:hover { border-color: var(--accent); }
-button.primary { background: var(--pine); border-color: var(--pine); color: var(--on-pine); }
-button.primary:hover { background: color-mix(in srgb, var(--pine), #fff 12%); }
+button.primary { background: var(--accent-solid); border-color: var(--accent-solid); color: var(--on-solid); }
+button.primary:hover { background: color-mix(in srgb, var(--accent-solid), #fff 12%); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .shortcuts { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .shortcuts li { display: flex; justify-content: space-between; gap: 12px; align-items: center; }
 kbd {
   font: 12px ui-monospace, SFMono-Regular, Menlo, monospace;
-  background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 1px 7px;
+  background: var(--page); border: 1px solid var(--border); border-radius: 6px; padding: 1px 7px;
 }
 em { color: var(--muted); font-style: normal; font-size: 13px; }
-.panel { display: grid; gap: 10px; padding: 14px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; }
+.panel { display: grid; gap: 10px; padding: 14px; background: var(--page); border: 1px solid var(--border); border-radius: 10px; }
 .report { margin: 0; color: var(--muted); }
 .report.failed { color: var(--danger); }
 details { display: grid; gap: 8px; }
 details textarea { margin-top: 8px; width: 100%; }
 summary { cursor: pointer; color: var(--muted); font-size: 13px; }
 button:disabled { opacity: 0.5; cursor: default; }
-button:disabled:hover { border-color: var(--line); }
+button:disabled:hover { border-color: var(--border); }
 ::placeholder { color: var(--muted); opacity: 1; }
 
 /* Motion: near-zero rather than none, so animationend/transitionend still fire for the code that waits on them. */
@@ -119,7 +121,7 @@ button:disabled:hover { border-color: var(--line); }
 
 @media (prefers-contrast: more) {
   :root {
-    --line: light-dark(#8a9a8c, #6f8673);
+    --border: light-dark(#8a9a8c, #6f8673);
     --muted: light-dark(#434f45, #c4d0c2);
   }
 }

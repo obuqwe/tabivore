@@ -1,7 +1,6 @@
 import { NOTE_MAX } from './limits';
 import type { NoteTexts } from './messages';
 import { placeNear, type Anchor } from './place-near';
-import { colorSchemeFor, type ThemePref } from './color-scheme';
 
 const STYLE = `
 :host { all: initial; }
@@ -43,7 +42,8 @@ const WIDTH = 360;
 export interface NoteDialogOptions {
   quote: string;
   texts: NoteTexts;
-  theme: ThemePref;
+  /** The CSS `color-scheme` to render in. Resolved by the sender: this file runs in web pages and must not pull in the palettes. */
+  colorScheme: string;
   /** Where the quote is on screen; the card opens next to it. Without it the card sits top right. */
   anchor?: Anchor;
   /** Resolves to an error message, or undefined when the tab was stashed. */
@@ -53,13 +53,13 @@ export interface NoteDialogOptions {
 let current: (() => void) | undefined;
 
 /** Small card in the page's top-right corner: the selected quote plus a note to stash with it. */
-export function openNoteDialog({ quote, anchor, texts, theme, onsave }: NoteDialogOptions): void {
+export function openNoteDialog({ quote, anchor, texts, colorScheme, onsave }: NoteDialogOptions): void {
   current?.();
 
   const host = document.createElement('div');
   const width = Math.min(WIDTH, window.innerWidth - 32);
   // Hidden until placed, so it never flashes at the wrong spot.
-  host.style.cssText = `all: initial; position: fixed; top: 0; left: 0; width: ${width}px; z-index: 2147483647; visibility: hidden; color-scheme: ${colorSchemeFor(theme)};`;
+  host.style.cssText = `all: initial; position: fixed; top: 0; left: 0; width: ${width}px; z-index: 2147483647; visibility: hidden; color-scheme: ${colorScheme};`;
   const shadow = host.attachShadow({ mode: 'closed' });
   const style = document.createElement('style');
   style.textContent = STYLE;

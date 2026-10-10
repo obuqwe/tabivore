@@ -1,11 +1,9 @@
-import { colorSchemeFor, type ThemePref } from './color-scheme';
+import { applyTheme } from './apply-theme';
+import type { ThemePref } from './color-scheme';
+import { resolveThemePref } from './palettes';
 import { loadSettings, watchSettings } from './storage';
 
 const CACHE_KEY = 'tabivore-theme';
-
-export function applyTheme(pref: ThemePref, root: HTMLElement = document.documentElement): void {
-  root.style.colorScheme = colorSchemeFor(pref);
-}
 
 function remember(pref: ThemePref): void {
   try {
@@ -17,16 +15,18 @@ function remember(pref: ThemePref): void {
 
 /**
  * For our own pages. Applies the last theme from a local copy straight away, so the page does
- * not flash in the wrong one, then confirms it from the settings and follows later changes.
+ * not flash in the wrong one (the palettes themselves are part of the script, so an id is enough
+ * to cache), then confirms it from the settings and follows later changes.
  */
 export function initTheme(): void {
   try {
     const cached = localStorage.getItem(CACHE_KEY);
-    if (cached === 'light' || cached === 'dark' || cached === 'auto') applyTheme(cached);
+    if (cached) applyTheme(cached);
   } catch {
     // see remember()
   }
-  const apply = (pref: ThemePref) => {
+  const apply = (stored: ThemePref) => {
+    const pref = resolveThemePref(stored);
     applyTheme(pref);
     remember(pref);
   };

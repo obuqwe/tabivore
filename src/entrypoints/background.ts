@@ -1,4 +1,5 @@
 import { isUiMessage, type BackgroundMessage, type CommandResult, type ContentMessage, type QueryClosableResponse, type SwipeCloseResponse, type UiMessage } from '@/lib/messages';
+import { colorSchemeFor } from '@/lib/color-scheme';
 import { installErrorLogging, logError } from '@/lib/error-log';
 import { traceGesture } from '@/lib/gesture-log';
 import { cleanDetail, isGestureEvent } from '@/lib/gesture-trace';
@@ -181,7 +182,7 @@ export default defineBackground(() => {
     if (info.menuItemId === 'stash-quote' && tab?.id !== undefined) {
       const quote = info.selectionText ?? '';
       await ensureLocale();
-      const message: BackgroundMessage = { type: 'compose-note', quote, texts: noteTexts(), theme: (await loadSettings()).theme };
+      const message: BackgroundMessage = { type: 'compose-note', quote, texts: noteTexts(), colorScheme: colorSchemeFor((await loadSettings()).theme) };
       const opened = await chrome.tabs.sendMessage(tab.id, message, { frameId: 0 }).then(
         () => true,
         () => false,

@@ -1,4 +1,3 @@
-import type { ThemePref } from './color-scheme';
 import type { GestureEvent } from './gesture-trace';
 
 /** Every text the in-page note dialog shows, resolved by the background so pages need no catalogs. */
@@ -43,7 +42,7 @@ export type BackgroundMessage =
   /** Ask for the text of the link that was right-clicked last; `url` guards against a stale answer. */
   | { type: 'link-text'; url: string }
   /** Open the "stash with a note" dialog; `quote` is the selection as the menu saw it. */
-  | { type: 'compose-note'; quote: string; texts: NoteTexts; theme: ThemePref };
+  | { type: 'compose-note'; quote: string; texts: NoteTexts; colorScheme: string };
 
 export interface CommandResult {
   ok: boolean;
