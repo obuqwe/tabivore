@@ -268,5 +268,18 @@
     "shelfText": "L’étagère se trouve sur la page du nouvel onglet. Si vous utilisez le nouvel onglet du navigateur, ouvrez-la depuis le menu du clic droit sur l’icône ou depuis les réglages.",
     "openShelf": "Ouvrir l’étagère",
     "openSettings": "Réglages"
+  },
+  "entry": {
+    "moveUp": "Monter : $1",
+    "moveDown": "Descendre : $1",
+    "pin": "Épingler en haut : $1",
+    "editLink": "Modifier le lien : $1",
+    "addNote": "Ajouter une note : $1",
+    "remove": "Retirer de l’étagère : $1",
+    "editNote": "Modifier la note : $1",
+    "removeAnnotation": "Retirer cette citation ou note : $1",
+    "groupRename": "Renommer le groupe : $1",
+    "groupDelete": "Supprimer le groupe : $1",
+    "groupOpen": "Ouvrir : $1"
   }
 }

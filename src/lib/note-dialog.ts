@@ -32,8 +32,8 @@ button {
   color: inherit; background: transparent;
   border: 1px solid light-dark(rgba(0, 0, 0, 0.22), rgba(255, 255, 255, 0.28));
 }
-button.primary { color: #fff; background: #0a74ff; border-color: #0a74ff; }
-.error { margin: 0; color: light-dark(#d63e34, #ff6a5e); }
+button.primary { color: #fff; background: #0860d4; border-color: #0860d4; }
+.error { margin: 0; color: light-dark(#b9362d, #ff6a5e); }
 .done { color: #34a853; }
 `;
 

@@ -10,7 +10,7 @@
   /* 4.5:1 or more on the page and on the card, in both themes */
   --muted: light-dark(#5f6e61, #a3b2a2);
   --border: light-dark(#eadfc4, #2e4535);
-  --accent: light-dark(#b8672f, #dc8e58);
+  --accent: light-dark(#a85e2b, #dc8e58);
   --accent-solid: #25412d;
   --on-solid: #fef1d4;
   --font: 'Nunito Sans', -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;

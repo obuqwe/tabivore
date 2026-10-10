@@ -265,5 +265,18 @@
     "shelfText": "保留リストは新しいタブのページにあります。ブラウザ標準の新しいタブを使っている場合は、アイコンの右クリックメニューか設定から開いてください。",
     "openShelf": "保留リストを開く",
     "openSettings": "設定"
+  },
+  "entry": {
+    "moveUp": "上へ移動: $1",
+    "moveDown": "下へ移動: $1",
+    "pin": "先頭に固定: $1",
+    "editLink": "リンクを編集: $1",
+    "addNote": "メモを追加: $1",
+    "remove": "棚から外す: $1",
+    "editNote": "メモを編集: $1",
+    "removeAnnotation": "この引用またはメモを削除: $1",
+    "groupRename": "グループ名を変更: $1",
+    "groupDelete": "グループを削除: $1",
+    "groupOpen": "開く: $1"
   }
 }

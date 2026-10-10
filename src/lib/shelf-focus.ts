@@ -1,0 +1,110 @@
+/**
+ * Keyboard focus on the shelf when entries come and go. A removed entry takes the focus with it (it falls
+ * to the page), so before a removal we pick the entry that will be next to the gap, and after it, once the
+ * list is drawn again, put the focus on the same control of that entry. The entries are found by the
+ * `data-shelf-kind` / `data-shelf-id` attributes of their containers, the controls by `data-act`.
+ */
+
+type Kind = 'tab' | 'group';
+
+const FRAMES = 40;
+const esc = (value: string): string => CSS.escape(value);
+const entry = (kind: Kind, id: string): HTMLElement | null =>
+  document.querySelector<HTMLElement>(`[data-shelf-kind="${kind}"][data-shelf-id="${esc(id)}"]`);
+
+/** True when the keyboard focus is nowhere in particular: on the page itself, or on the "Deleted · Undo" bar that is going away. */
+function focusLost(): boolean {
+  const active = document.activeElement;
+  return !active || active === document.body || !active.isConnected || active.closest('.undo') !== null;
+}
+
+/** Call `fn` on the next frames until it returns true, at most FRAMES times. */
+function whenDrawn(fn: () => boolean): void {
+  let left = FRAMES;
+  const tick = () => {
+    if (fn() || --left <= 0) return;
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+
+/** The shelf's search field, or its heading when there is nothing to search (the heading takes focus with tabindex -1). */
+function fallback(): HTMLElement | null {
+  return document.querySelector<HTMLElement>('[data-shelf-search]') ?? document.getElementById('shelf-title');
+}
+
+function control(container: Element | null, act: string): HTMLElement | null {
+  if (!container) return null;
+  return container.querySelector<HTMLElement>(`[data-act="${act}"]`) ?? container.querySelector<HTMLElement>('[data-act]');
+}
+
+/** The `data-act` of the control that has the focus now, which is the one that was just used. */
+const currentAct = (): string => document.activeElement?.closest('[data-act]')?.getAttribute('data-act') ?? 'open';
+
+/**
+ * Call before removing entries of `kind`. Returns a function to call once the removal is saved: it waits
+ * for the list to be drawn again and moves the focus to the same control of the next entry, else of the
+ * previous one, else to the search field. The focus is left alone when the user has already moved it.
+ */
+export function planAfterRemoval(kind: Kind, ids: string[]): () => void {
+  if (typeof document === 'undefined') return () => {};
+  const gone = new Set(ids);
+  const all = [...document.querySelectorAll<HTMLElement>(`[data-shelf-kind="${kind}"]`)];
+  const marks = all.map((el, i) => (gone.has(el.dataset.shelfId ?? '') ? i : -1)).filter((i) => i >= 0);
+  const first = marks[0] ?? -1;
+  const last = marks[marks.length - 1] ?? -1;
+  const survivor = (list: HTMLElement[]) => list.find((el) => !gone.has(el.dataset.shelfId ?? ''));
+  const next = last >= 0 ? survivor(all.slice(last + 1)) : undefined;
+  const previous = first >= 0 ? survivor(all.slice(0, first).reverse()) : undefined;
+  const target = next ?? previous;
+  const nextId = target?.dataset.shelfId;
+  const act = currentAct();
+
+  return () => {
+    whenDrawn(() => {
+      if ([...gone].some((id) => entry(kind, id))) return false; // not redrawn yet
+      if (!focusLost()) return true;
+      const node = (nextId ? control(entry(kind, nextId), act) : null) ?? fallback();
+      node?.focus();
+      return true;
+    });
+  };
+}
+
+const annotation = (tabId: string, at: number): HTMLElement | null =>
+  document.querySelector<HTMLElement>(`[data-ann-tab="${esc(tabId)}"][data-ann-at="${at}"]`);
+
+/**
+ * Same for one quote or note of a tab (at position `at`): the focus goes to the same control of the note that
+ * takes its place, else of the one before, else to the "Add a note" button of the tab.
+ */
+export function planAfterAnnotationRemoval(tabId: string, at: number): () => void {
+  if (typeof document === 'undefined') return () => {};
+  const count = document.querySelectorAll(`[data-ann-tab="${esc(tabId)}"]`).length;
+  const act = currentAct();
+  return () => {
+    whenDrawn(() => {
+      if (document.querySelectorAll(`[data-ann-tab="${esc(tabId)}"]`).length >= count && count > 0) return false;
+      if (!focusLost()) return true;
+      const left = count - 1;
+      const index = at < left ? at : left - 1; // the next one moved into this place; else the last one
+      const node = (index >= 0 ? control(annotation(tabId, index), act) : null) ?? control(entry('tab', tabId), 'addNote') ?? fallback();
+      node?.focus();
+      return true;
+    });
+  };
+}
+
+/** After an undo: the focus goes to a control of the restored entry, if it is drawn and the focus was lost. */
+export function focusRestored(target: { kind: Kind; id: string; annotationAt?: number }): void {
+  if (typeof document === 'undefined') return;
+  whenDrawn(() => {
+    const container =
+      target.annotationAt !== undefined && annotation(target.id, target.annotationAt)
+        ? annotation(target.id, target.annotationAt)
+        : entry(target.kind, target.id);
+    if (!container) return false;
+    if (focusLost()) (container.querySelector<HTMLElement>('[data-act="open"]') ?? control(container, 'open'))?.focus();
+    return true;
+  });
+}

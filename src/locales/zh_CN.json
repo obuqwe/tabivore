@@ -265,5 +265,18 @@
     "shelfText": "搁置区位于新标签页上。如果你使用浏览器自带的新标签页，请从图标的右键菜单或设置中打开。",
     "openShelf": "打开搁置区",
     "openSettings": "设置"
+  },
+  "entry": {
+    "moveUp": "上移：$1",
+    "moveDown": "下移：$1",
+    "pin": "置顶：$1",
+    "editLink": "编辑链接：$1",
+    "addNote": "添加备注：$1",
+    "remove": "从书架移除：$1",
+    "editNote": "编辑备注：$1",
+    "removeAnnotation": "删除此引用或备注：$1",
+    "groupRename": "重命名分组：$1",
+    "groupDelete": "删除分组：$1",
+    "groupOpen": "打开：$1"
   }
 }

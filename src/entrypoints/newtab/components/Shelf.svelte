@@ -43,13 +43,15 @@
 </script>
 
 <section aria-labelledby="shelf-title" data-density={density}>
-  <h2 id="shelf-title"><Icon name="archive" size={15} />{t('shelf.title')}</h2>
+  <!-- tabindex -1: the keyboard focus lands here when the last entry is removed and there is no search field -->
+  <h2 id="shelf-title" tabindex="-1"><Icon name="archive" size={15} />{t('shelf.title')}</h2>
 
   {#if hasItems}
     <div class="card shelf-find">
       <Icon name="search" size={14} />
       <input
         type="text"
+        data-shelf-search
         bind:value={query}
         placeholder={t('shelf.search')}
         aria-label={t('shelf.search')}

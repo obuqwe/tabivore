@@ -16,6 +16,7 @@ import {
   type StashedGroup,
   type StashedTab,
 } from './shelf';
+import { focusRestored, planAfterAnnotationRemoval, planAfterRemoval } from './shelf-focus';
 import { stashedGroupsItem, stashedTabsItem, updateItem } from './shelf-storage';
 import { t } from './t';
 import { notifyFailure, offerUndo } from './undo.svelte';
@@ -27,6 +28,7 @@ const fail = (e: unknown): void => {
 
 /** Remove tabs from the shelf at once; "Deleted · Undo" brings them back to their places. */
 export async function deleteTabs(ids: string[]): Promise<void> {
+  const refocus = planAfterRemoval('tab', ids);
   let removed: Removed<StashedTab>[] = [];
   try {
     await updateItem(stashedTabsItem, (list) => {
@@ -39,12 +41,16 @@ export async function deleteTabs(ids: string[]): Promise<void> {
     return;
   }
   if (removed.length === 0) return;
-  offerUndo(removed.length === 1 ? t('undo.removed') : t('undo.removedMany', tabsCount(removed.length)), () =>
-    updateItem(stashedTabsItem, (list) => restoreRemoved(list, removed, tabAddressTaken)),
-  );
+  refocus();
+  const back = removed.map((r) => r.item.id);
+  offerUndo(removed.length === 1 ? t('undo.removed') : t('undo.removedMany', tabsCount(removed.length)), async () => {
+    await updateItem(stashedTabsItem, (list) => restoreRemoved(list, removed, tabAddressTaken));
+    if (back[0]) focusRestored({ kind: 'tab', id: back[0] });
+  });
 }
 
 export async function deleteGroup(id: string): Promise<void> {
+  const refocus = planAfterRemoval('group', [id]);
   let removed: Removed<StashedGroup>[] = [];
   try {
     await updateItem(stashedGroupsItem, (list) => {
@@ -57,11 +63,16 @@ export async function deleteGroup(id: string): Promise<void> {
     return;
   }
   if (removed.length === 0) return;
-  offerUndo(t('undo.removed'), () => updateItem(stashedGroupsItem, (list) => restoreRemoved(list, removed)));
+  refocus();
+  offerUndo(t('undo.removed'), async () => {
+    await updateItem(stashedGroupsItem, (list) => restoreRemoved(list, removed));
+    focusRestored({ kind: 'group', id });
+  });
 }
 
 /** Remove one quote or note of a tab; undoing puts it back at its place on that tab. */
 export async function deleteAnnotation(tabId: string, at: number): Promise<void> {
+  const refocus = planAfterAnnotationRemoval(tabId, at);
   let gone: Annotation | undefined;
   try {
     await updateItem(stashedTabsItem, (list) =>
@@ -77,9 +88,11 @@ export async function deleteAnnotation(tabId: string, at: number): Promise<void>
   }
   const annotation = gone;
   if (!annotation) return;
-  offerUndo(t('undo.removed'), () =>
-    updateItem(stashedTabsItem, (list) => list.map((tab) => (tab.id === tabId ? insertAnnotation(tab, at, annotation) : tab))),
-  );
+  refocus();
+  offerUndo(t('undo.removed'), async () => {
+    await updateItem(stashedTabsItem, (list) => list.map((tab) => (tab.id === tabId ? insertAnnotation(tab, at, annotation) : tab)));
+    focusRestored({ kind: 'tab', id: tabId, annotationAt: at });
+  });
 }
 
 /**
@@ -111,6 +124,7 @@ export async function addTabToGroup(tabId: string, groupId: string): Promise<'ad
       offerUndo(t('undo.moved'), async () => {
         await updateItem(stashedGroupsItem, (groups) => undoMoveToGroup([], groups, groupId, first, at).groups);
         await updateItem(stashedTabsItem, (list) => restoreRemoved(list, removed, tabAddressTaken));
+        focusRestored({ kind: 'tab', id: tabId });
       });
     }
     return 'added';

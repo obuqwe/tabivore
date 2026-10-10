@@ -153,6 +153,9 @@
 
   const toggle = (id: string) => (opened = opened.includes(id) ? opened.filter((x) => x !== id) : [...opened, id]);
 
+  /** The name of an entry for the labels of its buttons: its title, else its address. */
+  const label = (tab: StashedTab): string => tab.title || domainOf(tab.url) || tab.url;
+
   const remove = (id: string) => void deleteTabs([id]);
 
   const pin = (tab: StashedTab) => void updateItem(stashedTabsItem, (list) => setPinned(list, tab.id, !tab.pinned));
@@ -238,6 +241,8 @@
       <div
         class="item"
         role="listitem"
+        data-shelf-kind="tab"
+        data-shelf-id={tab.id}
         class:compact
         class:detailed
         class:over={dropAt === tab.id && dragFrom !== tab.id}
@@ -276,7 +281,7 @@
               aria-label={t('bulk.pick', tab.title || tab.url)}
             />
           {/if}
-          <a class="grow link" href={tab.url} draggable="false" onclick={(e) => openOrSwitch(e, tab.url)}>
+          <a class="grow link" data-act="open" href={tab.url} draggable="false" onclick={(e) => openOrSwitch(e, tab.url)}>
             <Favicon url={tab.url} title={tab.title} size={compact ? 18 : 24} />
             <span class="grow">
               <span class="ellipsis block">{tab.title}</span>
@@ -295,30 +300,31 @@
             </span>
           </a>
           {#if reorderable}
-            <button class="icon remove" aria-label={t('reorder.up')} title={t('reorder.up')} onclick={(e) => step(tab.id, -1, e.currentTarget)}>
+            <button class="icon remove" data-act="up" aria-label={t('entry.moveUp', label(tab))} title={t('reorder.up')} onclick={(e) => step(tab.id, -1, e.currentTarget)}>
               <span class="flip"><Icon name="chevron-down" size={13} /></span>
             </button>
-            <button class="icon remove" aria-label={t('reorder.down')} title={t('reorder.down')} onclick={(e) => step(tab.id, 1, e.currentTarget)}>
+            <button class="icon remove" data-act="down" aria-label={t('entry.moveDown', label(tab))} title={t('reorder.down')} onclick={(e) => step(tab.id, 1, e.currentTarget)}>
               <Icon name="chevron-down" size={13} />
             </button>
           {/if}
           <button
             class="icon remove"
             class:on={tab.pinned}
-            aria-label={t('pin.pin')}
+            data-act="pin"
+            aria-label={t('entry.pin', label(tab))}
             aria-pressed={!!tab.pinned}
             title={tab.pinned ? t('pin.unpin') : t('pin.pin')}
             onclick={() => pin(tab)}
           >
             <Icon name="pin" size={13} />
           </button>
-          <button class="icon remove" aria-label={t('link.edit')} title={t('link.edit')} onclick={() => (linkEditing = tab.id)}>
+          <button class="icon remove" data-act="editLink" aria-label={t('entry.editLink', label(tab))} title={t('link.edit')} onclick={() => (linkEditing = tab.id)}>
             <Icon name="link" size={13} />
           </button>
-          <button class="icon remove" aria-label={t('stashed.addNote')} title={t('stashed.addNote')} onclick={() => edit(tab.id, 'new', undefined)}>
+          <button class="icon remove" data-act="addNote" aria-label={t('entry.addNote', label(tab))} title={t('stashed.addNote')} onclick={() => edit(tab.id, 'new', undefined)}>
             <Icon name="pencil" size={13} />
           </button>
-          <button class="icon remove" aria-label={t('stashed.remove')} onclick={() => remove(tab.id)}>
+          <button class="icon remove" data-act="remove" aria-label={t('entry.remove', label(tab))} title={t('stashed.remove')} onclick={() => remove(tab.id)}>
             <Icon name="x" size={14} />
           </button>
         </div>
@@ -341,7 +347,7 @@
 
         {#if opened.includes(tab.id)}
           {#each tab.annotations ?? [] as annotation, at}
-            <div class="ann">
+            <div class="ann" data-ann-tab={tab.id} data-ann-at={at}>
               {#if annotation.quote}
                 <blockquote class="quote">{annotation.quote}</blockquote>
               {/if}
@@ -351,10 +357,10 @@
                 <p class="note">{annotation.note}</p>
               {/if}
               <div class="annact">
-                <button class="icon" aria-label={annotation.note ? t('stashed.editNote') : t('stashed.addNote')} onclick={() => edit(tab.id, at, annotation.note)}>
+                <button class="icon" data-act="editNote" aria-label={annotation.note ? t('entry.editNote', label(tab)) : t('entry.addNote', label(tab))} title={annotation.note ? t('stashed.editNote') : t('stashed.addNote')} onclick={() => edit(tab.id, at, annotation.note)}>
                   <Icon name="pencil" size={12} />
                 </button>
-                <button class="icon" aria-label={t('stashed.removeAnnotation')} title={t('stashed.removeAnnotation')} onclick={() => dropAnnotation(tab.id, at)}>
+                <button class="icon" data-act="removeAnnotation" aria-label={t('entry.removeAnnotation', label(tab))} title={t('stashed.removeAnnotation')} onclick={() => dropAnnotation(tab.id, at)}>
                   <Icon name="x" size={12} />
                 </button>
               </div>

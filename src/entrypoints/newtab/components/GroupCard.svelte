@@ -51,6 +51,9 @@
     linkEditing = null;
   }
 
+  /** The name of the group for the labels of its buttons. */
+  const groupName = $derived(group.title || t('common.untitled'));
+
   const hidden = $derived(Math.max(0, group.tabs.length - MAX_ICONS));
 
   async function open() {
@@ -123,6 +126,8 @@
 <div
   class="card group"
   class:over
+  data-shelf-kind="group"
+  data-shelf-id={group.id}
   role="presentation"
   onclick={toggleFromCard}
   ondragover={(e) => {
@@ -152,7 +157,7 @@
         />
       {:else}
         <h3 class="heading">
-          <button id={titleId} class="title" onclick={() => (expanded = !expanded)} aria-expanded={showList} aria-controls={panelId}>
+          <button id={titleId} class="title" data-act="toggle" onclick={() => (expanded = !expanded)} aria-expanded={showList} aria-controls={panelId}>
             <Icon name={showList ? 'chevron-down' : 'chevron-right'} size={14} />
             <span class="ellipsis">{@render marked(group.title || t('common.untitled'))}</span>
           </button>
@@ -161,15 +166,15 @@
       <span class="muted" title={formatFullDate(group.savedAt)}>
         {tabsCount(group.tabs.length)} · {formatSavedAt(group.savedAt)}
       </span>
-      <button class="icon pin" class:on={group.pinned} aria-label={t('pin.pin')} aria-pressed={!!group.pinned} title={group.pinned ? t('pin.unpin') : t('pin.pin')} onclick={pin}>
+      <button class="icon pin" class:on={group.pinned} data-act="pin" aria-label={t('entry.pin', groupName)} aria-pressed={!!group.pinned} title={group.pinned ? t('pin.unpin') : t('pin.pin')} onclick={pin}>
         <Icon name="pin" size={13} />
       </button>
-      <button class="icon" aria-label={t('group.rename')} onclick={startRename}><Icon name="pencil" size={13} /></button>
-      <button class="icon" aria-label={t('group.delete')} onclick={remove}><Icon name="x" size={14} /></button>
+      <button class="icon" data-act="rename" aria-label={t('entry.groupRename', groupName)} title={t('group.rename')} onclick={startRename}><Icon name="pencil" size={13} /></button>
+      <button class="icon" data-act="groupDelete" aria-label={t('entry.groupDelete', groupName)} title={t('group.delete')} onclick={remove}><Icon name="x" size={14} /></button>
       {#if searching && rows.length > 0}
         <button onclick={openFound}>{t('group.openFound', rows.length)}</button>
       {/if}
-      <button onclick={open}>{t('common.open')}</button>
+      <button data-act="open" aria-label={t('entry.groupOpen', groupName)} onclick={open}>{t('common.open')}</button>
     </div>
 
     {#if showList}
@@ -184,7 +189,7 @@
                 <span class="muted ellipsis block meta">{domainOf(tab.url)}</span>
               </span>
             </a>
-            <button class="icon remove" aria-label={t('link.edit')} title={t('link.edit')} onclick={() => (linkEditing = index)}>
+            <button class="icon remove" aria-label={t('entry.editLink', tab.title || domainOf(tab.url) || tab.url)} title={t('link.edit')} onclick={() => (linkEditing = index)}>
               <Icon name="link" size={13} />
             </button>
           </div>
@@ -212,8 +217,9 @@
   .pin.on { color: var(--accent); }
   .stripe { width: 6px; flex: none; }
   .body { flex: 1; min-width: 0; padding: 10px 12px; }
-  .head { display: flex; align-items: center; gap: 6px; }
-  .heading { flex: 1; min-width: 0; display: flex; margin: 0; font-size: inherit; }
+  /* Wraps instead of overflowing when the window is narrow or the text is enlarged. */
+  .head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .heading { flex: 1 1 8rem; min-width: 0; display: flex; margin: 0; font-size: inherit; }
   .title { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; border: 0; padding: 2px 4px; margin-left: -4px; font-size: 15px; font-weight: 700; text-align: left; }
   .rename { flex: 1; padding: 3px 6px; font-size: 14px; }
   .icons { display: flex; align-items: center; gap: 4px; margin-top: 8px; }

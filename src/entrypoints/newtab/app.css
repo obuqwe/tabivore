@@ -14,10 +14,10 @@
   /* 4.5:1 or more on every surface (page, card, soft, hover), in both themes */
   --muted: light-dark(#606066, #9a9aa0);
   --hover: light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.07));
-  --accent: light-dark(#0a74ff, #4d9bff);
-  --danger: light-dark(#d63e34, #ff6a5e);
+  --accent: light-dark(#0860d4, #4d9bff);
+  --danger: light-dark(#b9362d, #ff6a5e);
   /* Filled buttons: text and fill pass 4.5:1 together in both themes (white on the dark-theme accent does not). */
-  --accent-solid: light-dark(#0062e0, #4d9bff);
+  --accent-solid: light-dark(#0860d4, #4d9bff);
   --on-solid: light-dark(#ffffff, #0b0b0d);
   --av0-bg: light-dark(#fceaea, #791f1f); --av0-fg: light-dark(#791f1f, #f7c1c1);
   --av1-bg: light-dark(#f1efe8, #444441); --av1-fg: light-dark(#2c2c2a, #d3d1c7);

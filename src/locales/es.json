@@ -268,5 +268,18 @@
     "shelfText": "El estante está en la página de pestaña nueva. Si usas la pestaña nueva del navegador, ábrelo desde el menú de clic derecho del icono o desde los ajustes.",
     "openShelf": "Abrir el estante",
     "openSettings": "Ajustes"
+  },
+  "entry": {
+    "moveUp": "Subir: $1",
+    "moveDown": "Bajar: $1",
+    "pin": "Fijar arriba: $1",
+    "editLink": "Editar enlace: $1",
+    "addNote": "Añadir una nota: $1",
+    "remove": "Quitar de la estantería: $1",
+    "editNote": "Editar nota: $1",
+    "removeAnnotation": "Quitar esta cita o nota: $1",
+    "groupRename": "Renombrar grupo: $1",
+    "groupDelete": "Eliminar grupo: $1",
+    "groupOpen": "Abrir: $1"
   }
 }
