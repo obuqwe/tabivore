@@ -40,3 +40,10 @@ docs
 
 # Instructions for agents and editor setup, not needed to run the extension
 AGENTS.md
+
+# Promo video (Remotion project) and its renders, not part of the extension
+promo-video
+
+# Store and policy texts: kept locally, the published policy lives on the site
+PRIVACY_POLICY.md
+STORE_LISTING.md
