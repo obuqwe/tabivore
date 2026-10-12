@@ -1,5 +1,8 @@
 <script lang="ts">
   import { tick } from 'svelte';
+  import { cubicOut } from 'svelte/easing';
+  import { slide } from 'svelte/transition';
+  import { prefersReducedMotion } from '@/lib/motion';
   import { t } from '@/lib/t';
   import { command } from '@/lib/api';
   import { logError } from '@/lib/error-log';
@@ -28,6 +31,14 @@
   const panelId = $derived(`group-panel-${group.id}`);
 
   let expanded = $state(false);
+
+  /** Opening and closing: the height eases and the content fades; with reduced motion it is instant. */
+  function unfold(node: Element) {
+    const duration = prefersReducedMotion() ? 0 : 220;
+    const base = slide(node, { duration, easing: cubicOut });
+    const height = base.css!;
+    return { ...base, css: (t: number, u: number) => `${height(t, u)} opacity: ${t};` };
+  }
   let renaming = $state(false);
   let name = $state('');
   /** The link being edited: its place and the link as it was when the editor opened (the group may change meanwhile). */
@@ -238,7 +249,7 @@
         <h3 class="heading">
           <!-- while searching the list is open whatever the card's own state, so the button changes nothing -->
           <button id={titleId} class="title" data-act="toggle" onclick={() => !searching && (expanded = !expanded)} aria-disabled={searching} aria-expanded={showList} aria-controls={panelId}>
-            <Icon name={showList ? 'chevron-down' : 'chevron-right'} size={14} />
+            <span class="chevron" class:open={showList}><Icon name="chevron-right" size={14} /></span>
             <span class="ellipsis">{@render marked(group.title || t('common.untitled'))}</span>
           </button>
         </h3>
@@ -258,7 +269,7 @@
     </div>
 
     {#if showList}
-      <div class="list" id={panelId}>
+      <div class="list" id={panelId} transition:unfold>
         <!-- the same address can be in a group twice, so rows are not keyed by it -->
         {#each rows as { tab, index }, position}
           <div
@@ -296,7 +307,7 @@
         {/each}
       </div>
     {:else}
-      <div class="icons" id={panelId}>
+      <div class="icons" id={panelId} transition:unfold>
         {#each group.tabs.slice(0, MAX_ICONS) as tab}
           <!-- Out of the tab order: the title button opens the list, which has the same links with their names. -->
           <a href={tab.url} title={tab.title} tabindex="-1" aria-label={tab.title || domainOf(tab.url) || tab.url} onclick={(e) => openOrSwitch(e, tab.url)}><Favicon url={tab.url} title={tab.title} size={18} /></a>
@@ -322,6 +333,8 @@
   .head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
   .heading { flex: 1 1 8rem; min-width: 0; display: flex; margin: 0; font-size: inherit; }
   .title { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; border: 0; padding: 2px 4px; margin-left: -4px; font-size: 15px; font-weight: 700; text-align: left; }
+  .chevron { display: inline-flex; flex: none; transition: transform 0.18s ease; }
+  .chevron.open { transform: rotate(90deg); }
   .rename { flex: 1; padding: 3px 6px; font-size: 14px; }
   .icons { display: flex; align-items: center; gap: 4px; margin-top: 8px; }
   /* a pointer target of at least 24x24 (WCAG 2.5.8) around the 18px icon */
