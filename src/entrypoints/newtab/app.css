@@ -88,7 +88,9 @@ input {
 .cols[data-count='3'] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); }
 /* Declared after the data-count rules so it wins: narrow pages stack every column. */
 @media (max-width: 860px) { .cols[data-count] { grid-template-columns: minmax(0, 1fr); } }
-.col { display: grid; gap: 28px; min-width: 0; }
+/* minmax(0, 1fr): the column's own track must not grow with a wide entry (a row of icons) and run under the next column. */
+.col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; min-width: 0; }
+.col > * { min-width: 0; }
 
 /* Motion: near-zero rather than none, so animationend/transitionend still fire for the code that waits on them. */
 @media (prefers-reduced-motion: reduce) {
