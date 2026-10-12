@@ -2,7 +2,7 @@
   "name": "tabivore",
   "description": "Swipe back closes a link-opened tab + a new tab page with a shelf for stashed tabs, quotes and notes",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "scripts": {
     "dev": "wxt",

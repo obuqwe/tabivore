@@ -1,12 +1,14 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { archiveAfterOptions, describeSaveError, formatBytes } from '@/lib/shelf';
+  import { archiveAfterOptions, describeSaveError, formatBytes, formatSavedAt } from '@/lib/shelf';
   import { LANGUAGES, t } from '@/lib/t';
   import { countOf, type BackupData } from '@/lib/backup';
   import { clearErrorLog, errorLogItem, logError } from '@/lib/error-log';
   import { clearGestureLog } from '@/lib/gesture-log';
   import { FEEDBACK_URL, collectReport, downloadReport } from '@/lib/feedback';
   import { applyImport, downloadBackup, parseBackupFile, readAll, type ImportMode } from '@/lib/backup-io';
+  import { autoBackupItem, chooseBackupFolder, DEFAULT_AUTO_BACKUP, disableAutoBackup, restoreBackupAccess, runAutoBackup } from '@/lib/auto-backup';
+  import { stored } from '@/lib/stored.svelte';
   import { normalizeHosts } from '@/lib/excluded-hosts';
   import { shortcutRows, type ShortcutRow } from '@/lib/shortcuts';
   import { canOpenShortcuts, openShortcutsPage } from '@/lib/shortcuts-page';
@@ -22,6 +24,19 @@
   let used = $state(0);
   let shortcuts = $state<ShortcutRow[]>([]);
   let suggestTopSites = $state(true);
+  const auto = stored(autoBackupItem, DEFAULT_AUTO_BACKUP);
+  let autoNote = $state('');
+
+  /** Every action of the automatic backup is a click: the browser needs a user gesture for the folder. */
+  async function autoAction(run: () => Promise<unknown>) {
+    autoNote = '';
+    try {
+      await run();
+    } catch (error) {
+      void logError('options', error);
+      autoNote = t('backup.autoError', describeSaveError(error));
+    }
+  }
   /** Limit of an imported file: a backup of tens of thousands of tabs is a few megabytes. */
   const MAX_IMPORT_BYTES = 20 * 1024 * 1024;
 
@@ -383,6 +398,34 @@
         {#if report}
           <p class="report" class:failed={report.failed} role="status">{report.text}</p>
         {/if}
+      </div>
+
+      <div class="field">
+        <h3 class="sub">{t('backup.autoTitle')}</h3>
+        <small>{t('backup.autoHint')}</small>
+        {#if auto.value.enabled}
+          <span>{t('backup.autoFolder', auto.value.folderName)}</span>
+          <span>{auto.value.lastAt ? t('backup.autoLast', formatSavedAt(auto.value.lastAt)) : t('backup.autoNever')}</span>
+          {#if auto.value.status === 'needs-access'}
+            <p class="report failed" role="alert">{t('backup.autoNeedsAccess')}</p>
+          {:else if auto.value.status === 'error'}
+            <p class="report failed" role="alert">{t('backup.autoError', auto.value.error ?? '')}</p>
+          {/if}
+          <div class="row">
+            {#if auto.value.status === 'needs-access'}
+              <button class="primary" onclick={() => autoAction(restoreBackupAccess)}>{t('backup.autoAllow')}</button>
+            {:else}
+              <button onclick={() => autoAction(() => runAutoBackup({ force: true }))}>{t('backup.autoNow')}</button>
+            {/if}
+            <button onclick={() => autoAction(chooseBackupFolder)}>{t('backup.autoChange')}</button>
+            <button onclick={() => autoAction(disableAutoBackup)}>{t('backup.autoOff')}</button>
+          </div>
+        {:else}
+          <div class="row">
+            <button onclick={() => autoAction(chooseBackupFolder)}>{t('backup.autoChoose')}</button>
+          </div>
+        {/if}
+        {#if autoNote}<p class="report failed" role="alert">{autoNote}</p>{/if}
       </div>
     </section>
 

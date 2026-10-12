@@ -2,6 +2,7 @@
   import { t } from '@/lib/t';
   import Icon from '@/lib/ui/Icon.svelte';
   import LiveRegion from '@/lib/ui/LiveRegion.svelte';
+  import BackupNotice from './components/BackupNotice.svelte';
   import Bookmarks from './components/Bookmarks.svelte';
   import Search from './components/Search.svelte';
   import Shelf from './components/Shelf.svelte';
@@ -17,6 +18,7 @@
 <main>
   <h1 class="sr-only">{t('newtab.title')}</h1>
   <Search />
+  <BackupNotice />
   <Sites />
   <div class="cols">
     <Shelf />

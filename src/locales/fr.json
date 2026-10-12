@@ -100,7 +100,20 @@
     "import": "Importer depuis JSON…",
     "errTooBig": "Le fichier dépasse $1 : trop gros pour une sauvegarde de cette extension",
     "replaceConfirm": "Cela supprime ce que vous avez maintenant (sites : $1, onglets : $2, groupes : $3) et applique les réglages du fichier. Une sauvegarde de vos données actuelles est d’abord téléchargée.",
-    "replaceGo": "Télécharger la sauvegarde et remplacer"
+    "replaceGo": "Télécharger la sauvegarde et remplacer",
+    "autoTitle": "Sauvegarde automatique",
+    "autoHint": "Une fois par jour, navigateur ouvert, vos données sont enregistrées dans le dossier de votre choix. Les 14 derniers fichiers sont conservés. Ce sont des fichiers en clair : choisissez un dossier que vous seul pouvez ouvrir.",
+    "autoChoose": "Choisir un dossier…",
+    "autoChange": "Changer de dossier…",
+    "autoNow": "Sauvegarder maintenant",
+    "autoOff": "Désactiver",
+    "autoFolder": "Dossier : $1",
+    "autoLast": "Dernière sauvegarde : $1",
+    "autoNever": "Aucune sauvegarde pour l’instant",
+    "autoNeedsAccess": "En pause : le navigateur demande à nouveau l’autorisation d’écrire dans ce dossier.",
+    "autoAllow": "Autoriser l’accès",
+    "autoError": "La dernière sauvegarde a échoué : $1",
+    "autoNotice": "La sauvegarde quotidienne est en pause jusqu’à ce que vous autorisiez l’accès au dossier « $1 »."
   },
   "feedback": {
     "title": "Commentaires et diagnostic",
@@ -112,7 +125,7 @@
     "errors": "Erreurs enregistrées sur cet ordinateur : $1",
     "clear": "Effacer le journal",
     "send": "Signaler un problème…",
-    "sendHint": "Le rapport est copié. Collez-le dans le formulaire qui s’est ouvert."
+    "sendHint": "Le rapport est copié. Collez-le dans votre message sur la page qui s’est ouverte."
   },
   "err": {
     "cantStashTab": "Cet onglet ne peut pas être mis de côté",

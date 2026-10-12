@@ -100,7 +100,20 @@
     "import": "Importar desde JSON…",
     "errTooBig": "El archivo supera $1: es demasiado grande para una copia de seguridad de esta extensión",
     "replaceConfirm": "Esto elimina lo que tienes ahora (sitios: $1, pestañas: $2, grupos: $3) y aplica los ajustes del archivo. Antes se descarga una copia de seguridad de tus datos actuales.",
-    "replaceGo": "Descargar copia y reemplazar"
+    "replaceGo": "Descargar copia y reemplazar",
+    "autoTitle": "Copia automática",
+    "autoHint": "Una vez al día, con el navegador abierto, tus datos se guardan en la carpeta que elijas. Se conservan los últimos 14 archivos. Son texto sin cifrar: elige una carpeta que solo tú puedas abrir.",
+    "autoChoose": "Elegir carpeta…",
+    "autoChange": "Cambiar carpeta…",
+    "autoNow": "Hacer copia ahora",
+    "autoOff": "Desactivar",
+    "autoFolder": "Carpeta: $1",
+    "autoLast": "Última copia: $1",
+    "autoNever": "Aún no hay copias",
+    "autoNeedsAccess": "En pausa: el navegador vuelve a pedir permiso para escribir en esta carpeta.",
+    "autoAllow": "Permitir acceso",
+    "autoError": "La última copia falló: $1",
+    "autoNotice": "La copia diaria está en pausa hasta que permitas el acceso a la carpeta «$1»."
   },
   "feedback": {
     "title": "Comentarios y diagnóstico",
@@ -112,7 +125,7 @@
     "errors": "Errores registrados en este equipo: $1",
     "clear": "Borrar registro",
     "send": "Informar de un problema…",
-    "sendHint": "El informe está copiado. Pégalo en el formulario que se ha abierto."
+    "sendHint": "El informe está copiado. Pégalo en tu mensaje en la página que se ha abierto."
   },
   "err": {
     "cantStashTab": "Esta pestaña no se puede apartar",

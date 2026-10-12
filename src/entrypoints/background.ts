@@ -10,6 +10,7 @@ import { ensureLocale } from '@/lib/locale-prefs';
 import { isFirstInstall, openOwnPage } from '@/lib/own-page';
 import { noteTexts } from '@/lib/note-texts';
 import { describeSaveError } from '@/lib/shelf';
+import { AUTO_BACKUP_ALARM, autoBackupItem, runAutoBackup, syncAutoBackupAlarm } from '@/lib/auto-backup';
 import * as stash from '@/lib/stash';
 import { loadSettings, watchSettings } from '@/lib/storage';
 import { t } from '@/lib/t';
@@ -134,12 +135,15 @@ export default defineBackground(() => {
   // Menu titles follow the browser's language, so rebuild them on install and on every browser start.
   // The icon's tooltip says what a click does, in the language chosen in the settings.
   chrome.runtime.onInstalled.addListener((details) => {
-    void Promise.all([createMenus(), syncActionTitle(), stash.syncArchiveAlarm()]).catch((error) => logError('background', error));
+    void Promise.all([createMenus(), syncActionTitle(), stash.syncArchiveAlarm(), syncAutoBackupAlarm()]).catch((error) => logError('background', error));
     // A short welcome, only for a fresh install: never after an update or a reload.
     if (isFirstInstall(details)) void openOwnPage('welcome').catch((error) => logError('background', error));
   });
   chrome.runtime.onStartup.addListener(
-    () => void Promise.all([createMenus(), syncActionTitle(), stash.syncArchiveAlarm()]).catch((error) => logError('background', error)),
+    () =>
+      void Promise.all([createMenus(), syncActionTitle(), stash.syncArchiveAlarm(), syncAutoBackupAlarm()])
+        .then(() => runAutoBackup())
+        .catch((error) => logError('background', error)),
   );
   void syncActionTitle();
 
@@ -183,7 +187,15 @@ export default defineBackground(() => {
   chrome.alarms.onAlarm.addListener((alarm) => {
     if (alarm.name === stash.ARCHIVE_ALARM) void stash.archiveIdleTabs().catch((error) => logError('auto-archive', error));
     if (alarm.name === stash.BADGE_ALARM) stash.clearBadge(); // the timer died with the sleeping worker
+    if (alarm.name === AUTO_BACKUP_ALARM) void runAutoBackup().catch((error) => logError('auto-backup', error));
   });
+  // The daily backup's check lives only while it is on. Only a change of "enabled" matters here: the backup
+  // itself writes the state (last time, status) and must not start itself again.
+  autoBackupItem.watch((state, previous) => {
+    if (state.enabled === previous?.enabled) return;
+    void syncAutoBackupAlarm().catch((error) => logError('auto-backup', error));
+  });
+  void syncAutoBackupAlarm().catch((error) => logError('background', error));
   void stash.syncArchiveAlarm().catch((error) => logError('background', error));
 
   void tabs.syncFromTabs();

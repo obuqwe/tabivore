@@ -100,7 +100,20 @@
     "import": "从 JSON 导入…",
     "errTooBig": "文件超过 $1，不可能是此扩展的备份",
     "replaceConfirm": "这将删除你当前的数据（网站 $1、标签页 $2、分组 $3）并应用文件中的设置。会先下载当前数据的备份。",
-    "replaceGo": "下载备份并替换"
+    "replaceGo": "下载备份并替换",
+    "autoTitle": "自动备份",
+    "autoHint": "浏览器打开期间，每天会把数据保存到你选择的文件夹，并保留最近 14 个文件。文件是明文：请选择只有你能打开的文件夹。",
+    "autoChoose": "选择文件夹…",
+    "autoChange": "更换文件夹…",
+    "autoNow": "立即备份",
+    "autoOff": "关闭",
+    "autoFolder": "文件夹：$1",
+    "autoLast": "上次备份：$1",
+    "autoNever": "还没有备份",
+    "autoNeedsAccess": "已暂停：浏览器需要你再次允许写入此文件夹。",
+    "autoAllow": "允许访问",
+    "autoError": "上次备份失败：$1",
+    "autoNotice": "每日备份已暂停，请允许访问文件夹“$1”。"
   },
   "feedback": {
     "title": "反馈与诊断",
@@ -112,7 +125,7 @@
     "errors": "此电脑上记录的错误：$1",
     "clear": "清除日志",
     "send": "报告问题…",
-    "sendHint": "报告已复制，请粘贴到打开的表单中。"
+    "sendHint": "报告已复制，请粘贴到打开页面中的邮件里。"
   },
   "err": {
     "cantStashTab": "无法搁置此标签页",

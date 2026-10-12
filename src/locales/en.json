@@ -100,7 +100,20 @@
     "import": "Import from JSON…",
     "errTooBig": "The file is larger than $1, too big for a backup of this extension",
     "replaceConfirm": "This removes what you have now — sites: $1, tabs: $2, groups: $3 — and applies the file’s settings. A backup of your current data is downloaded first.",
-    "replaceGo": "Download backup and replace"
+    "replaceGo": "Download backup and replace",
+    "autoTitle": "Automatic backup",
+    "autoHint": "Once a day, while the browser is open, your data is saved to a folder you choose. The last 14 files are kept. The files are plain text: choose a folder only you can open.",
+    "autoChoose": "Choose folder…",
+    "autoChange": "Change folder…",
+    "autoNow": "Back up now",
+    "autoOff": "Turn off",
+    "autoFolder": "Folder: $1",
+    "autoLast": "Last backup: $1",
+    "autoNever": "No backup yet",
+    "autoNeedsAccess": "Paused: the browser asks for permission to write to this folder again.",
+    "autoAllow": "Allow access",
+    "autoError": "The last backup failed: $1",
+    "autoNotice": "The daily backup is paused until you allow access to the folder “$1”."
   },
   "feedback": {
     "title": "Feedback and diagnostics",
@@ -112,7 +125,7 @@
     "errors": "Errors recorded on this computer: $1",
     "clear": "Clear log",
     "send": "Report a problem…",
-    "sendHint": "The report is copied. Paste it into the form that has opened."
+    "sendHint": "The report is copied. Paste it into your message on the page that has opened."
   },
   "err": {
     "cantStashTab": "This tab can’t be stashed",
