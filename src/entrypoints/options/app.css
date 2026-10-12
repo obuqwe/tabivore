@@ -70,11 +70,21 @@ textarea {
   padding: 8px 10px;
   resize: vertical;
 }
+/* The browser's own arrow sits against the edge of the field; this one has room and follows the color scheme. */
 select {
-  font: inherit; font-weight: 600; color: inherit; background: var(--page);
-  border: 1px solid var(--border-strong); border-radius: 8px; padding: 4px 8px;
+  appearance: none;
+  font: inherit; font-weight: 600; color: inherit; background-color: var(--page);
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position: calc(100% - 17px) 50%, calc(100% - 12px) 50%;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+  border: 1px solid var(--border-strong); border-radius: 8px; padding: 4px 32px 4px 10px;
 }
 select:disabled { opacity: 0.5; }
+/* Forced colors drop background images, which would leave the field without an arrow: use the browser's. */
+@media (forced-colors: active) {
+  select { appearance: auto; padding: 4px 8px; }
+}
 .indent { margin-left: 26px; }
 button {
   font: inherit; font-weight: 600; color: inherit; background: transparent;
