@@ -11,7 +11,10 @@
     tabs: number;
   }
 
-  let { onerror }: { onerror: (message: string) => void } = $props();
+  let {
+    onerror,
+    oncount,
+  }: { onerror: (message: string) => void; oncount?: (count: number) => void } = $props();
 
   let groups = $state<OpenGroup[]>([]);
   /** Counts the refreshes: an answer that comes after a newer one was asked for is dropped. */
@@ -28,6 +31,7 @@
       if (mine !== generation) return;
       const counts = countByGroup(tabs);
       groups = found.map((g) => ({ id: g.id, title: g.title ?? '', color: g.color, tabs: counts.get(g.id) ?? 0 }));
+      oncount?.(found.length);
     } catch {
       // the window or the API is gone (or refused): the list keeps what it had
     }

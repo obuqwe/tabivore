@@ -101,15 +101,29 @@ kbd {
   background: var(--page); border: 1px solid var(--border); border-radius: 6px; padding: 1px 7px;
 }
 em { color: var(--muted); font-style: normal; font-size: 13px; }
-.layout-blocks { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.layout-block {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px;
-  padding: 10px 12px; background: var(--page); border: 1px solid var(--border); border-radius: 10px;
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+  clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
 }
-.layout-name { flex: 1 1 110px; }
+.layout-blocks { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+/* One line per block at the settings column width; the row wraps only on narrow screens (see the media query below). */
+.layout-block {
+  display: flex; flex-wrap: nowrap; align-items: center; gap: 8px;
+  padding: 8px 10px; background: var(--page); border: 1px solid var(--border); border-radius: 10px;
+}
+.layout-name {
+  flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.layout-block .switch { flex: none; align-items: center; gap: 6px; white-space: nowrap; }
+.layout-block .switch input { margin-top: 0; }
+.layout-place, .layout-place select { flex: none; }
 .layout-block.off .layout-name { color: var(--muted); font-weight: 600; }
-.layout-moves { display: flex; gap: 4px; }
+.layout-moves { display: flex; gap: 4px; flex: none; }
 .layout-moves button { padding: 2px 10px; line-height: 1.4; }
+@media (max-width: 479px) {
+  .layout-block { flex-wrap: wrap; }
+  .layout-name { flex-basis: 100%; }
+}
 .panel { display: grid; gap: 10px; padding: 14px; background: var(--page); border: 1px solid var(--border); border-radius: 10px; }
 .report { margin: 0; color: var(--muted); }
 .report.failed { color: var(--danger); }
@@ -133,7 +147,7 @@ button:disabled:hover { border-color: var(--border-strong); }
 
 /* Forced colors (Windows high contrast): backgrounds and shadows are dropped, so borders and focus must be drawn by system colors. */
 @media (forced-colors: active) {
-  .card, button, input, textarea, select, .panel, kbd {
+  .card, button, input, textarea, select, .panel, .layout-block, kbd {
     border: 1px solid CanvasText;
   }
   :focus-visible { outline: 2px solid Highlight; outline-offset: 2px; }

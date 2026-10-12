@@ -1,15 +1,18 @@
 <script lang="ts">
   import { t } from '@/lib/t';
-  import { stashedGroupsItem } from '@/lib/shelf-storage';
+  import { stashedGroupsItem, stashedTabsItem } from '@/lib/shelf-storage';
   import { groupMatches, pinnedFirst } from '@/lib/shelf';
   import { stored } from '@/lib/stored.svelte';
   import { cleanDensity } from '@/lib/density';
+  import { cleanLayout } from '@/lib/layout';
   import { useSetting } from '@/lib/settings.svelte';
   import Icon from '@/lib/ui/Icon.svelte';
   import GroupCard from './GroupCard.svelte';
   import OpenGroups from './OpenGroups.svelte';
 
   const groups = stored(stashedGroupsItem, []);
+  const tabs = stored(stashedTabsItem, []);
+  const layoutSetting = useSetting('layout');
   const densitySetting = useSetting('shelfDensity');
   const density = $derived(cleanDensity(densitySetting.value));
 
@@ -27,40 +30,18 @@
     return () => clearTimeout(timer);
   });
 
-  // The open groups are listed by OpenGroups; their count is kept here too, to tell an empty block apart.
+  // The open groups are listed by OpenGroups, which reports how many it lists on every refresh.
   let openCount = $state(0);
-  $effect(() => {
-    // Firefox has no tab groups: nothing to count, and nothing to listen to.
-    if (!chrome.tabGroups) return;
-    let alive = true;
-    let windowId: number | undefined;
-    const count = async () => {
-      try {
-        windowId ??= (await chrome.windows.getCurrent()).id;
-        if (windowId === undefined) return;
-        const found = await chrome.tabGroups.query({ windowId });
-        if (alive) openCount = found.length;
-      } catch {
-        // the window or the API is gone (or refused): the count keeps what it had
-      }
-    };
-    void count();
-    const listeners: Array<[chrome.events.Event<(...args: any[]) => void>, (...args: any[]) => void]> = [
-      [chrome.tabGroups.onCreated, () => void count()],
-      [chrome.tabGroups.onRemoved, () => void count()],
-    ];
-    for (const [event, listener] of listeners) event.addListener(listener);
-    return () => {
-      alive = false;
-      for (const [event, listener] of listeners) event.removeListener(listener);
-    };
-  });
 
   const searching = $derived(query.trim() !== '');
   const hasGroups = $derived(groups.value.length > 0);
   const shownGroups = $derived(pinnedFirst(groups.value.filter((group) => groupMatches(group, query))));
   const noMatches = $derived(searching && hasGroups && shownGroups.length === 0);
-  const isEmpty = $derived(groups.ready && !hasGroups && openCount === 0);
+  // Nothing saved or open. The single full empty message lives in ShelfTabs, so this block shows its own
+  // message only when the stashed-tabs block is hidden or when it holds tabs.
+  const isEmpty = $derived(groups.ready && tabs.ready && !hasGroups && openCount === 0);
+  const tabsHidden = $derived(cleanLayout(layoutSetting.value).blocks.find((block) => block.id === 'tabs')?.hidden === true);
+  const showNoGroups = $derived(isEmpty && (tabs.value.length > 0 || tabsHidden));
 </script>
 
 <section aria-labelledby="shelf-groups-title" data-density={density}>
@@ -84,7 +65,7 @@
     </div>
   {/if}
 
-  <OpenGroups onerror={showError} />
+  <OpenGroups onerror={showError} oncount={(count) => (openCount = count)} />
 
   {#if message}<p class="error" role="alert">{message}</p>{/if}
 
@@ -100,7 +81,7 @@
     <p class="empty">{t('shelf.noMatches')}</p>
   {/if}
 
-  {#if isEmpty}
+  {#if showNoGroups}
     <p class="empty">{t('shelf.noGroups')}</p>
   {/if}
 </section>

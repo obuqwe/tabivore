@@ -426,8 +426,8 @@
               />
               <span>{t('layout.show')}</span>
             </label>
-            <label class="row">
-              {t('layout.place')}
+            <label class="row layout-place">
+              <span class="visually-hidden">{t('layout.place')}</span>
               <select
                 value={String(place)}
                 onchange={(event) => void editLayout((current) => placeBlock(current, block.id, parsePlace(event.currentTarget.value)))}
