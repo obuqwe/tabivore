@@ -5,10 +5,12 @@ import { sitesItem, stashedGroupsItem, stashedTabsItem } from './shelf-storage';
 import { loadSettings } from './storage';
 
 /**
- * Where bug reports go: the address of the project's "new issue" page, for example
- * "https://github.com/<owner>/<repo>/issues/new". Empty until there is one; the button is hidden then.
+ * Where bug reports go: a page on the developer's site that explains how to send the copied report.
+ * Nothing is sent by the extension itself: the page is opened in a tab and the report is on the clipboard.
+ * Keeping the destination behind a page lets it change (for example to an issue tracker) without a new release.
+ * Empty hides the button.
  */
-export const FEEDBACK_URL = '';
+export const FEEDBACK_URL = 'https://obukhov.dev/tabivore/feedback/';
 
 /** Collect the report from what is stored right now. */
 export async function collectReport(): Promise<string> {
