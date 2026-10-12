@@ -268,6 +268,19 @@
       <button data-act="open" aria-label={t('entry.groupOpen', groupName)} onclick={open}>{t('common.open')}</button>
     </div>
 
+    <!-- Always drawn and folded by its own height and opacity, so the icons stay where they are while the list opens. -->
+    <div class="fold" class:shut={showList} inert={showList} aria-hidden={showList}>
+      <div class="fold-inner">
+        <div class="icons" id={showList ? undefined : panelId}>
+          {#each group.tabs.slice(0, MAX_ICONS) as tab}
+            <!-- Out of the tab order: the title button opens the list, which has the same links with their names. -->
+            <a href={tab.url} title={tab.title} tabindex="-1" aria-label={tab.title || domainOf(tab.url) || tab.url} onclick={(e) => openOrSwitch(e, tab.url)}><Favicon url={tab.url} title={tab.title} size={18} /></a>
+          {/each}
+          {#if hidden > 0}<span class="muted more">+{hidden}</span>{/if}
+        </div>
+      </div>
+    </div>
+
     {#if showList}
       <div class="list" id={panelId} transition:unfold>
         <!-- the same address can be in a group twice, so rows are not keyed by it -->
@@ -306,14 +319,6 @@
           </div>
         {/each}
       </div>
-    {:else}
-      <div class="icons" id={panelId} transition:unfold>
-        {#each group.tabs.slice(0, MAX_ICONS) as tab}
-          <!-- Out of the tab order: the title button opens the list, which has the same links with their names. -->
-          <a href={tab.url} title={tab.title} tabindex="-1" aria-label={tab.title || domainOf(tab.url) || tab.url} onclick={(e) => openOrSwitch(e, tab.url)}><Favicon url={tab.url} title={tab.title} size={18} /></a>
-        {/each}
-        {#if hidden > 0}<span class="muted more">+{hidden}</span>{/if}
-      </div>
     {/if}
   </div>
 </div>
@@ -336,6 +341,10 @@
   .chevron { display: inline-flex; flex: none; transition: transform 0.18s ease; }
   .chevron.open { transform: rotate(90deg); }
   .rename { flex: 1; padding: 3px 6px; font-size: 14px; }
+  /* 1fr -> 0fr animates the row's height from its content to nothing without measuring it */
+  .fold { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 0.22s cubic-bezier(0.33, 1, 0.68, 1), opacity 0.22s ease; }
+  .fold.shut { grid-template-rows: 0fr; opacity: 0; }
+  .fold-inner { overflow: hidden; min-height: 0; }
   .icons { display: flex; align-items: center; gap: 4px; margin-top: 8px; }
   /* a pointer target of at least 24x24 (WCAG 2.5.8) around the 18px icon */
   .icons a { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; min-height: 24px; }
