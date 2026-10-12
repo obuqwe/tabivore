@@ -16,6 +16,7 @@ import {
   type StashedTab,
 } from './shelf';
 import { SHELF_DENSITIES } from './density';
+import { cleanLayout } from './layout';
 import { isThemePref } from './palettes';
 import { THRESHOLD_MAX, THRESHOLD_MIN } from './limits';
 import { LANGUAGES } from './t';
@@ -214,6 +215,10 @@ export function cleanSettings(raw: unknown, defaults: Record<string, unknown>): 
   const out: Record<string, unknown> = {};
   for (const [key, fallback] of Object.entries(defaults)) {
     const value = raw[key];
+    if (key === 'layout') {
+      if (value !== undefined) out.layout = cleanLayout(value);
+      continue;
+    }
     if (value === undefined || typeof value !== typeof fallback) continue;
     if (allowed[key] && !allowed[key].includes(value)) continue;
     if (key === 'theme' && !isThemePref(value)) continue; // auto, light, dark or a palette that exists

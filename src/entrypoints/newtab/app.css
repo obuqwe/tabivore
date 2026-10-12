@@ -82,8 +82,13 @@ input {
 .fav.letter-6 { background: var(--av6-bg); color: var(--av6-fg); }
 .fav.letter-7 { background: var(--av7-bg); color: var(--av7-fg); }
 
-.cols { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 28px; align-items: start; }
-@media (max-width: 860px) { .cols { grid-template-columns: minmax(0, 1fr); } }
+.cols { display: grid; gap: 28px; align-items: start; }
+.cols[data-count='1'] { grid-template-columns: minmax(0, 1fr); }
+.cols[data-count='2'] { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+.cols[data-count='3'] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); }
+/* Declared after the data-count rules so it wins: narrow pages stack every column. */
+@media (max-width: 860px) { .cols[data-count] { grid-template-columns: minmax(0, 1fr); } }
+.col { display: grid; gap: 28px; min-width: 0; }
 
 /* Motion: near-zero rather than none, so animationend/transitionend still fire for the code that waits on them. */
 @media (prefers-reduced-motion: reduce) {

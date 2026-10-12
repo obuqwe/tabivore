@@ -4,7 +4,7 @@
   import { isTextTarget, isUndoKey, undoKeyShortcut } from '@/lib/platform';
   import { dismissUndo, failure, runUndo, setUndoFocus, setUndoHover, undoOffer } from '@/lib/undo.svelte';
 
-  // Shown once per page (see Shelf); the offers themselves come from undo.svelte.ts.
+  // Mounted once by the new tab page (App.svelte), not by the shelf blocks; the offers themselves come from undo.svelte.ts.
   const undo = () => runUndo(describeSaveError);
 
   /** The label of the button: "Retry" after a failed try, "Undo (3)" while more removals wait in line. */

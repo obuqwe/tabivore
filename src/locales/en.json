@@ -187,16 +187,19 @@
     "historyHint": "Chrome will ask for permission to access your history. It’s only used for suggestions."
   },
   "shelf": {
-    "title": "Shelf",
     "empty": "Stash a tab or a group from the extension menu and it will be kept here with its date.",
     "emptyWithShortcut": "Stash a tab ($1) or a group from the extension menu and it will be kept here with its date.",
     "openNow": "Open now:",
     "stashGroup": "Stash",
-    "search": "Search the shelf",
     "noMatches": "Nothing found.",
     "hintQuote": "Select text on a page, right-click and choose “Stash with quote…” to keep a quote.",
     "hintSwipe": "A back swipe closes a tab that was opened from a link.",
-    "hintOnce": "Right-click the toolbar icon to stash once and keep or close the tab, whatever the setting."
+    "hintOnce": "Right-click the toolbar icon to stash once and keep or close the tab, whatever the setting.",
+    "groupsTitle": "Groups",
+    "searchGroups": "Search groups",
+    "searchTabs": "Search stashed tabs",
+    "noGroups": "Stashed tab groups will appear here.",
+    "noTabs": "Stashed tabs, quotes and notes will appear here."
   },
   "group": {
     "name": "Group name",
@@ -327,5 +330,24 @@
     "groupOpen": "Open: $1",
     "moveToGroup": "Move to a group: $1",
     "moveOut": "Take out of the group: $1"
+  },
+  "layout": {
+    "title": "New tab layout",
+    "hint": "Choose which blocks the new tab page shows and where they go.",
+    "columns": "Columns",
+    "show": "Show",
+    "place": "Place",
+    "top": "Top row",
+    "column": "Column $1",
+    "up": "Move up: $1",
+    "down": "Move down: $1",
+    "reset": "Reset layout",
+    "allHidden": "All blocks are hidden. Turn them on in the settings.",
+    "block": {
+      "sites": "Favorite sites",
+      "groups": "Groups",
+      "tabs": "Stashed tabs",
+      "bookmarks": "Bookmarks"
+    }
   }
 }

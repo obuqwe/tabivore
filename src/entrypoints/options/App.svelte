@@ -17,8 +17,24 @@
   import { cleanDensity } from '@/lib/density';
   import { openOwnPage } from '@/lib/own-page';
   import { PALETTE_FAMILIES, resolveThemePref } from '@/lib/palettes';
+  import {
+    COLUMN_COUNTS,
+    DEFAULT_LAYOUT,
+    cleanLayout,
+    effectivePlace,
+    moveBlock,
+    placeBlock,
+    setColumns,
+    toggleBlock,
+    type BlockId,
+    type BlockLayout,
+    type ColumnCount,
+    type Layout,
+    type Place,
+  } from '@/lib/layout';
 
   let settings = $state<Settings>({ ...DEFAULT_SETTINGS });
+  const layout = $derived(cleanLayout(settings.layout));
   let hostsText = $state('');
   let ready = $state(false);
   let used = $state(0);
@@ -176,6 +192,38 @@
   async function toggleStorageLimit() {
     await updateSettings({ liftStorageLimit: settings.liftStorageLimit });
     used = await chrome.storage.local.getBytesInUse();
+  }
+
+  /** Every change of the new-tab layout: computes the next layout from the saved one and stores it. */
+  function editLayout(change: (current: Layout) => Layout) {
+    const next = change(cleanLayout($state.snapshot(settings.layout)));
+    settings.layout = next;
+    return updateSettings({ layout: next });
+  }
+
+  function blockName(id: BlockId): string {
+    switch (id) {
+      case 'sites':
+        return t('layout.block.sites');
+      case 'groups':
+        return t('layout.block.groups');
+      case 'tabs':
+        return t('layout.block.tabs');
+      case 'bookmarks':
+        return t('layout.block.bookmarks');
+    }
+  }
+
+  /** Whether the block can move one step up (-1) or down (1) among the blocks of its own place. */
+  function canMove(block: BlockLayout, direction: -1 | 1): boolean {
+    const place = effectivePlace(layout, block);
+    const same = layout.blocks.filter((other) => effectivePlace(layout, other) === place);
+    const index = same.findIndex((other) => other.id === block.id);
+    return index + direction >= 0 && index + direction < same.length;
+  }
+
+  function parsePlace(value: string): Place {
+    return value === 'top' ? 'top' : (Number(value) as Place);
   }
 </script>
 
@@ -348,6 +396,70 @@
           </select>
         </label>
         <small>{t('options.densityHint')}</small>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>{t('layout.title')}</h2>
+      <small>{t('layout.hint')}</small>
+
+      <label class="row between">
+        {t('layout.columns')}
+        <select value={String(layout.columns)} onchange={(event) => void editLayout((current) => setColumns(current, Number(event.currentTarget.value) as ColumnCount))}>
+          {#each COLUMN_COUNTS as count (count)}
+            <option value={String(count)}>{count}</option>
+          {/each}
+        </select>
+      </label>
+
+      <ul class="layout-blocks">
+        {#each layout.blocks as block (block.id)}
+          {@const name = blockName(block.id)}
+          {@const place = effectivePlace(layout, block)}
+          <li class="layout-block" class:off={block.hidden}>
+            <strong class="layout-name">{name}</strong>
+            <label class="switch">
+              <input
+                type="checkbox"
+                checked={!block.hidden}
+                onchange={(event) => void editLayout((current) => toggleBlock(current, block.id, !event.currentTarget.checked))}
+              />
+              <span>{t('layout.show')}</span>
+            </label>
+            <label class="row">
+              {t('layout.place')}
+              <select
+                value={String(place)}
+                onchange={(event) => void editLayout((current) => placeBlock(current, block.id, parsePlace(event.currentTarget.value)))}
+              >
+                <option value="top">{t('layout.top')}</option>
+                {#each Array.from({ length: layout.columns }, (_, index) => index + 1) as column (column)}
+                  <option value={String(column)}>{t('layout.column', column)}</option>
+                {/each}
+              </select>
+            </label>
+            <span class="layout-moves">
+              <button
+                type="button"
+                title={t('layout.up', name)}
+                aria-label={t('layout.up', name)}
+                disabled={!canMove(block, -1)}
+                onclick={() => void editLayout((current) => moveBlock(current, block.id, -1))}>↑</button
+              >
+              <button
+                type="button"
+                title={t('layout.down', name)}
+                aria-label={t('layout.down', name)}
+                disabled={!canMove(block, 1)}
+                onclick={() => void editLayout((current) => moveBlock(current, block.id, 1))}>↓</button
+              >
+            </span>
+          </li>
+        {/each}
+      </ul>
+
+      <div class="row">
+        <button onclick={() => void editLayout(() => DEFAULT_LAYOUT)}>{t('layout.reset')}</button>
       </div>
     </section>
 

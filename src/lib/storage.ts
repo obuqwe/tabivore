@@ -4,6 +4,7 @@ import { withLock } from './lock';
 import type { ThemePref } from './color-scheme';
 import type { LanguagePref, TimeFormatPref } from './t';
 import type { ShelfDensity } from './density';
+import { DEFAULT_LAYOUT, type Layout } from './layout';
 
 export type { ThemePref };
 export { SHELF_DENSITIES, cleanDensity, type ShelfDensity } from './density';
@@ -32,6 +33,8 @@ export interface Settings {
   stashOnIconClick: boolean;
   /** How much of each entry on the shelf is shown: one line, the usual lines, or with quotes and notes. */
   shelfDensity: ShelfDensity;
+  /** Which blocks the new tab page shows and in which column or row above the columns. */
+  layout: Layout;
 }
 
 /**
@@ -55,6 +58,7 @@ export const DEFAULT_SETTINGS: Settings = {
   closeAfterStash: false,
   stashOnIconClick: true,
   shelfDensity: 'standard',
+  layout: DEFAULT_LAYOUT,
 };
 
 const settingsItem = storage.defineItem<Partial<Settings>>('local:settings', {

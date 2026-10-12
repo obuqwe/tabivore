@@ -28,9 +28,15 @@ export function whenDrawn(fn: () => boolean): void {
   requestAnimationFrame(tick);
 }
 
-/** The shelf's search field, or its heading when there is nothing to search (the heading takes focus with tabindex -1). */
-export function fallback(): HTMLElement | null {
-  return document.querySelector<HTMLElement>('[data-shelf-search]') ?? document.getElementById('shelf-title');
+const HEADING: Record<Kind, string> = { group: 'shelf-groups-title', tab: 'shelf-tabs-title' };
+
+/**
+ * The search field of the shelf block that holds `kind` (groups or separate tabs), or its heading when there is
+ * nothing to search (the heading takes focus with tabindex -1).
+ */
+export function fallback(kind: Kind = 'group'): HTMLElement | null {
+  const heading = document.getElementById(HEADING[kind]);
+  return heading?.closest('section')?.querySelector<HTMLElement>('[data-shelf-search]') ?? heading;
 }
 
 function control(container: Element | null, act: string): HTMLElement | null {
@@ -81,7 +87,7 @@ export function planAfterRemoval(kind: Kind, ids: string[]): () => void {
       if (run !== latestRun) return true; // a newer removal took over: it knows the entries that are gone by now
       if ([...gone].some((id) => entry(kind, id))) return false; // not redrawn yet
       if (!focusLost()) return true;
-      const node = (nextId ? control(entry(kind, nextId), act) : null) ?? fallback();
+      const node = (nextId ? control(entry(kind, nextId), act) : null) ?? fallback(kind);
       node?.focus();
       return true;
     });
@@ -107,7 +113,7 @@ export function planAfterAnnotationRemoval(tabId: string, at: number): () => voi
       if (!focusLost()) return true;
       const left = count - 1;
       const index = at < left ? at : left - 1; // the next one moved into this place; else the last one
-      const node = (index >= 0 ? control(annotation(tabId, index), act) : null) ?? control(entry('tab', tabId), 'addNote') ?? fallback();
+      const node = (index >= 0 ? control(annotation(tabId, index), act) : null) ?? control(entry('tab', tabId), 'addNote') ?? fallback('tab');
       node?.focus();
       return true;
     });

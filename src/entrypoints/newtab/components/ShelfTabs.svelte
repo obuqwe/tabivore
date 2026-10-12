@@ -1,18 +1,14 @@
 <script lang="ts">
   import { t } from '@/lib/t';
   import { stashedGroupsItem, stashedTabsItem } from '@/lib/shelf-storage';
-  import { groupMatches, pinnedFirst, tabMatches } from '@/lib/shelf';
+  import { tabMatches } from '@/lib/shelf';
   import { stored } from '@/lib/stored.svelte';
   import { cleanDensity } from '@/lib/density';
   import { useSetting } from '@/lib/settings.svelte';
-  import { announce } from '@/lib/announce.svelte';
   import { isLinkDrag, LINK_DRAG_TYPE, onDragFinished, parseLinkDrag } from '@/lib/drag';
   import { moveOutOfGroup } from '@/lib/shelf-actions';
   import Icon from '@/lib/ui/Icon.svelte';
-  import GroupCard from './GroupCard.svelte';
-  import OpenGroups from './OpenGroups.svelte';
   import StashedTabs from './StashedTabs.svelte';
-  import UndoHost from './UndoHost.svelte';
 
   const groups = stored(stashedGroupsItem, []);
   const tabs = stored(stashedTabsItem, []);
@@ -79,27 +75,27 @@
     }
   }
 
-  const isEmpty = $derived(groups.ready && tabs.ready && groups.value.length === 0 && tabs.value.length === 0);
-  const hasItems = $derived(groups.value.length > 0 || tabs.value.length > 0);
   const searching = $derived(query.trim() !== '');
-  const shownGroups = $derived(pinnedFirst(groups.value.filter((group) => groupMatches(group, query))));
+  const hasTabs = $derived(tabs.value.length > 0);
   const shownTabs = $derived(tabs.value.filter((tab) => tabMatches(tab, query)));
-  const noMatches = $derived(searching && hasItems && shownGroups.length === 0 && shownTabs.length === 0);
+  const noMatches = $derived(searching && hasTabs && shownTabs.length === 0);
+  const noTabs = $derived(tabs.ready && !hasTabs && groups.value.length > 0);
+  const isEmpty = $derived(groups.ready && tabs.ready && groups.value.length === 0 && tabs.value.length === 0);
 </script>
 
-<section aria-labelledby="shelf-title" data-density={density}>
-  <!-- tabindex -1: the keyboard focus lands here when the last entry is removed and there is no search field -->
-  <h2 id="shelf-title" tabindex="-1"><Icon name="archive" size={15} />{t('shelf.title')}</h2>
+<section aria-labelledby="shelf-tabs-title" data-density={density}>
+  <!-- tabindex -1: the keyboard focus lands here when the last tab is removed and there is no search field -->
+  <h2 id="shelf-tabs-title" tabindex="-1"><Icon name="link" size={15} />{t('stashed.title')}</h2>
 
-  {#if hasItems}
+  {#if hasTabs}
     <div class="card shelf-find">
       <Icon name="search" size={14} />
       <input
         type="text"
         data-shelf-search
         bind:value={query}
-        placeholder={t('shelf.search')}
-        aria-label={t('shelf.search')}
+        placeholder={t('shelf.searchTabs')}
+        aria-label={t('shelf.searchTabs')}
         autocomplete="off"
         onkeydown={(e) => {
           if (e.key === 'Escape') query = '';
@@ -108,17 +104,7 @@
     </div>
   {/if}
 
-  <OpenGroups onerror={showError} />
-
   {#if message}<p class="error" role="alert">{message}</p>{/if}
-
-  <ul class="groups">
-    {#each shownGroups as group (group.id)}
-      <li>
-        <GroupCard {group} {query} onerror={showError} />
-      </li>
-    {/each}
-  </ul>
 
   <!-- Where a link dragged out of a group lands; the "take out" button on each link does the same from the keyboard. -->
   <div
@@ -144,6 +130,10 @@
     <p class="empty">{t('shelf.noMatches')}</p>
   {/if}
 
+  {#if noTabs}
+    <p class="empty">{t('shelf.noTabs')}</p>
+  {/if}
+
   {#if isEmpty}
     <p class="empty">{shortcut ? t('shelf.emptyWithShortcut', shortcut) : t('shelf.empty')}</p>
     <ul class="hints">
@@ -152,14 +142,9 @@
       <li>{t('shelf.hintOnce')}</li>
     </ul>
   {/if}
-
-  <UndoHost />
 </section>
 
 <style>
-  /* minmax(0, 1fr): a long title in an open group must not widen the column into its neighbour. */
-  .groups { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 0 0 12px; padding: 0; list-style: none; }
-  .groups:empty { margin: 0; }
   .loose { border-radius: 10px; }
   .loose.armed { outline: 2px dashed var(--border-strong); outline-offset: 4px; min-height: 64px; }
   .loose.over { outline-color: var(--accent); background: var(--hover); }

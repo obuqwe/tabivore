@@ -187,16 +187,19 @@
     "historyHint": "Chrome te pedirá permiso para acceder al historial. Solo se usa para las sugerencias."
   },
   "shelf": {
-    "title": "Estante",
     "empty": "Aparta una pestaña o un grupo desde el menú de la extensión y se guardará aquí con su fecha.",
     "emptyWithShortcut": "Aparta una pestaña ($1) o un grupo desde el menú de la extensión y se guardará aquí con su fecha.",
     "openNow": "Abierto ahora:",
     "stashGroup": "Apartar",
-    "search": "Buscar en el estante",
     "noMatches": "No se encontró nada.",
     "hintQuote": "Selecciona texto en una página, haz clic derecho y elige «Apartar con cita…» para guardar una cita.",
     "hintSwipe": "Deslizar hacia atrás cierra una pestaña abierta desde un enlace.",
-    "hintOnce": "Haz clic derecho en el icono de la barra para apartar una vez y conservar o cerrar la pestaña, sea cual sea el ajuste."
+    "hintOnce": "Haz clic derecho en el icono de la barra para apartar una vez y conservar o cerrar la pestaña, sea cual sea el ajuste.",
+    "groupsTitle": "Grupos",
+    "searchGroups": "Buscar grupos",
+    "searchTabs": "Buscar pestañas apartadas",
+    "noGroups": "Los grupos de pestañas apartados aparecerán aquí.",
+    "noTabs": "Las pestañas apartadas, citas y notas aparecerán aquí."
   },
   "group": {
     "name": "Nombre del grupo",
@@ -330,5 +333,24 @@
     "groupOpen": "Abrir: $1",
     "moveToGroup": "Mover a un grupo: $1",
     "moveOut": "Sacar del grupo: $1"
+  },
+  "layout": {
+    "title": "Diseño de la pestaña nueva",
+    "hint": "Elige qué bloques muestra la pestaña nueva y dónde van.",
+    "columns": "Columnas",
+    "show": "Mostrar",
+    "place": "Ubicación",
+    "top": "Fila superior",
+    "column": "Columna $1",
+    "up": "Subir: $1",
+    "down": "Bajar: $1",
+    "reset": "Restablecer diseño",
+    "allHidden": "Todos los bloques están ocultos. Actívalos en los ajustes.",
+    "block": {
+      "sites": "Sitios favoritos",
+      "groups": "Grupos",
+      "tabs": "Pestañas apartadas",
+      "bookmarks": "Marcadores"
+    }
   }
 }

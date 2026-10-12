@@ -187,16 +187,19 @@
     "historyHint": "Chrome 会请求访问历史记录的权限，仅用于提示。"
   },
   "shelf": {
-    "title": "搁置区",
     "empty": "从扩展菜单搁置标签页或分组后，它会连同日期保存在这里。",
     "emptyWithShortcut": "从扩展菜单搁置标签页（$1）或分组后，它会连同日期保存在这里。",
     "openNow": "当前已打开：",
     "stashGroup": "搁置",
-    "search": "搜索搁置区",
     "noMatches": "没有找到内容。",
     "hintQuote": "在页面上选中文字，右键选择“带引用搁置…”即可保存引用。",
     "hintSwipe": "向后滑动会关闭通过链接打开的标签页。",
-    "hintOnce": "右键点击工具栏图标，可无视设置，单次搁置并保留或关闭标签页。"
+    "hintOnce": "右键点击工具栏图标，可无视设置，单次搁置并保留或关闭标签页。",
+    "groupsTitle": "分组",
+    "searchGroups": "搜索分组",
+    "searchTabs": "搜索已搁置的标签页",
+    "noGroups": "搁置的标签页分组将显示在这里。",
+    "noTabs": "搁置的标签页、摘录和备注将显示在这里。"
   },
   "group": {
     "name": "分组名称",
@@ -324,5 +327,24 @@
     "groupOpen": "打开：$1",
     "moveToGroup": "移到分组：$1",
     "moveOut": "移出分组：$1"
+  },
+  "layout": {
+    "title": "新标签页布局",
+    "hint": "选择新标签页显示哪些模块以及它们的位置。",
+    "columns": "列",
+    "show": "显示",
+    "place": "位置",
+    "top": "顶部一行",
+    "column": "第 $1 列",
+    "up": "上移：$1",
+    "down": "下移：$1",
+    "reset": "重置布局",
+    "allHidden": "所有模块都已隐藏。请在设置中开启。",
+    "block": {
+      "sites": "常用网站",
+      "groups": "分组",
+      "tabs": "搁置的标签页",
+      "bookmarks": "书签"
+    }
   }
 }

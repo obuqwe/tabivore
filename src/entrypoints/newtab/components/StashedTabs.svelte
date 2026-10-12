@@ -345,7 +345,6 @@
 
 {#if shown.length > 0}
   <div class="bar">
-    <div class="muted label">{t('stashed.title')}</div>
     <div class="tools" role="group" aria-label={t('bulk.tools')}>
       {#if selecting}
         <span class="muted" role="status">{t('bulk.selected', chosen.length)}</span>
@@ -555,8 +554,7 @@
   .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin: 4px 0; }
   .confirm { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; }
   .confirm button { padding: 3px 9px; }
-  .label { margin: 0 0 0 8px; }
-  .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; }
+  .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-left: auto; font-size: 13px; }
   .tools button { padding: 3px 9px; }
   .tools .danger { color: var(--danger); }
   .pick { flex: none; width: auto; margin: 0; }

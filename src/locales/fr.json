@@ -187,16 +187,19 @@
     "historyHint": "Chrome demandera l’autorisation d’accéder à l’historique. Elle ne sert qu’aux suggestions."
   },
   "shelf": {
-    "title": "Étagère",
     "empty": "Mettez de côté un onglet ou un groupe depuis le menu de l’extension : il sera conservé ici avec sa date.",
     "emptyWithShortcut": "Mettez de côté un onglet ($1) ou un groupe depuis le menu de l’extension : il sera conservé ici avec sa date.",
     "openNow": "Ouvert maintenant :",
     "stashGroup": "Mettre de côté",
-    "search": "Rechercher sur l’étagère",
     "noMatches": "Rien trouvé.",
     "hintQuote": "Sélectionnez du texte sur une page, faites un clic droit et choisissez « Mettre de côté avec une citation… » pour garder une citation.",
     "hintSwipe": "Un balayage vers l’arrière ferme un onglet ouvert depuis un lien.",
-    "hintOnce": "Clic droit sur l’icône de la barre d’outils : mettre de côté une fois en gardant ou en fermant l’onglet, quel que soit le réglage."
+    "hintOnce": "Clic droit sur l’icône de la barre d’outils : mettre de côté une fois en gardant ou en fermant l’onglet, quel que soit le réglage.",
+    "groupsTitle": "Groupes",
+    "searchGroups": "Rechercher des groupes",
+    "searchTabs": "Rechercher les onglets mis de côté",
+    "noGroups": "Les groupes d’onglets mis de côté apparaîtront ici.",
+    "noTabs": "Les onglets, citations et notes mis de côté apparaîtront ici."
   },
   "group": {
     "name": "Nom du groupe",
@@ -330,5 +333,24 @@
     "groupOpen": "Ouvrir : $1",
     "moveToGroup": "Déplacer dans un groupe : $1",
     "moveOut": "Sortir du groupe : $1"
+  },
+  "layout": {
+    "title": "Disposition du nouvel onglet",
+    "hint": "Choisissez les blocs affichés sur la nouvelle page d’onglet et leur emplacement.",
+    "columns": "Colonnes",
+    "show": "Afficher",
+    "place": "Emplacement",
+    "top": "Rangée du haut",
+    "column": "Colonne $1",
+    "up": "Monter : $1",
+    "down": "Descendre : $1",
+    "reset": "Réinitialiser la disposition",
+    "allHidden": "Tous les blocs sont masqués. Activez-les dans les réglages.",
+    "block": {
+      "sites": "Sites favoris",
+      "groups": "Groupes",
+      "tabs": "Onglets mis de côté",
+      "bookmarks": "Favoris"
+    }
   }
 }
