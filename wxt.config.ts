@@ -11,7 +11,9 @@ export default defineConfig({
   manifest: {
     minimum_chrome_version: '123',
     default_locale: 'en',
-    name: 'Tabivore', // the brand: the same in every language
+    // The brand plus what it is, in the user's language; the short name is the brand alone.
+    name: '__MSG_extName__',
+    short_name: 'Tabivore',
     description: '__MSG_extDescription__',
     permissions: ['storage', 'tabs', 'tabGroups', 'bookmarks', 'favicon', 'contextMenus', 'search', 'topSites', 'unlimitedStorage', 'alarms'],
     // Asked for in the site dialog, only when the user turns on address suggestions from history.

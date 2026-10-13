@@ -1,4 +1,5 @@
 {
+  "extName": "Tabivore : gestionnaire d’onglets, balayage pour fermer",
   "extDescription": "Balayez en arrière pour fermer un onglet ouvert depuis un lien. Nouvel onglet avec une étagère de pages, citations et notes.",
   "cmdStashTab": "Mettre de côté l’onglet actuel",
   "cmdStashGroup": "Mettre de côté le groupe de l’onglet actuel",

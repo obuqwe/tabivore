@@ -1,4 +1,5 @@
 {
+  "extName": "Tabivore: Tab Manager & Swipe to Close",
   "extDescription": "Swipe back to close a tab opened from a link. A new tab page with a shelf for pages, quotes and notes you want to come back to.",
   "cmdStashTab": "Stash the current tab",
   "cmdStashGroup": "Stash the group of the current tab",

@@ -1,4 +1,5 @@
 {
+  "extName": "Tabivore：标签页管理与滑动关闭",
   "extDescription": "向后滑动即可关闭通过链接打开的标签页。新标签页自带“搁架”，可存放稍后再看的页面、摘录和备注。",
   "cmdStashTab": "搁置当前标签页",
   "cmdStashGroup": "搁置当前标签页所在的分组",
