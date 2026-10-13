@@ -2,6 +2,7 @@ import { ClosableCache } from '@/lib/closable';
 import { DEFAULT_GESTURE_CONFIG, SwipeDetector, type GestureUpdate } from '@/lib/gesture';
 import { HINT_COOLDOWN_MS, hintDue, showHint } from '@/lib/hint-toast';
 import { probeHistory } from '@/lib/history';
+import { quietly } from '@/lib/quietly';
 import { isHostExcluded } from '@/lib/excluded-host';
 import { SwipeIndicator } from '@/lib/indicator';
 import type { GestureEvent } from '@/lib/gesture-trace';
@@ -46,7 +47,7 @@ export default defineContentScript({
 
     /** Note what the swipe decided, for the trail in a bug report. Fire and forget; no addresses go in it. */
     const trace = (event: GestureEvent, detail?: string) => {
-      void chrome.runtime.sendMessage<ContentMessage>({ type: 'gesture-trace', event, detail }).catch(() => {});
+      quietly(() => chrome.runtime.sendMessage<ContentMessage>({ type: 'gesture-trace', event, detail }));
     };
 
     /** The swipe is off, or off for this site: nothing here should bother the worker. */
@@ -113,12 +114,19 @@ export default defineContentScript({
       clearTimeout(endTimer);
       endTimer = setTimeout(() => {
         endTimer = undefined;
-        if (active === detector) apply(detector.end());
-        else hintDetector.end();
+        try {
+          if (active === detector) apply(detector.end());
+          else hintDetector.end();
+        } catch {
+          indicator.hide(); // whatever went wrong, the drop must not stay on the page
+        }
       }, DEFAULT_GESTURE_CONFIG.gapMs + 20);
     }
 
     function onWheel(event: WheelEvent) {
+      // The extension was updated or reloaded under this page: this script is orphaned and cannot do
+      // anything. Reading `isInvalid` also detaches the listeners, so the drop is never drawn for nothing.
+      if (ctx.isInvalid) return indicator.hide();
       if (!event.isTrusted) return; // a page must not be able to close its own tab by dispatching wheel events
       if (event.ctrlKey || event.shiftKey) return; // pinch-zoom, mouse horizontal scroll
       const dx = settings.invertDirection ? -event.deltaX : event.deltaX;
