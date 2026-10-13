@@ -1,5 +1,5 @@
 {
-  "extName": "Tabivore: gestor de pestañas y deslizar para cerrar",
+  "extName": "Tabivore: gestor de pestañas y deslizar atrás para cerrar",
   "extDescription": "Desliza hacia atrás para cerrar una pestaña abierta desde un enlace. Nueva pestaña con una estantería de páginas, citas y notas.",
   "cmdStashTab": "Apartar la pestaña actual",
   "cmdStashGroup": "Apartar el grupo de la pestaña actual",
