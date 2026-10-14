@@ -7,6 +7,7 @@
   import BackupNotice from './components/BackupNotice.svelte';
   import Bookmarks from './components/Bookmarks.svelte';
   import Search from './components/Search.svelte';
+  import ShortcutNotice from './components/ShortcutNotice.svelte';
   import ShelfGroups from './components/ShelfGroups.svelte';
   import ShelfTabs from './components/ShelfTabs.svelte';
   import Sites from './components/Sites.svelte';
@@ -47,6 +48,7 @@
   <h1 class="sr-only">{t('newtab.title')}</h1>
   <Search />
   <BackupNotice />
+  <ShortcutNotice />
   {#each topBlocks as block (block.id)}
     {@render blockView(block.id)}
   {/each}

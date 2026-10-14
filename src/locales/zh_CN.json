@@ -5,6 +5,11 @@
   "cmdStashGroup": "搁置当前标签页所在的分组",
   "cmdStashTabKeep": "搁置当前标签页并保持打开",
   "cmdStashTabClose": "搁置当前标签页并关闭",
+  "shortcutNotice": {
+    "text": "尚未设置“搁置标签页”的快捷键，可能是其他扩展占用了这些按键。",
+    "set": "设置快捷键",
+    "hide": "隐藏"
+  },
   "common": {
     "cancel": "取消",
     "save": "保存",
@@ -79,7 +84,7 @@
     "shortcuts": "键盘快捷键",
     "shortcutNone": "未设置",
     "shortcutsChange": "更改快捷键…",
-    "shortcutMissing": "“搁置”没有设置快捷键。如果其他扩展（例如 Tabivore 的第二个副本）已占用这些按键，Chrome 会将其留空：请删除另一个扩展，或在快捷键页面选择按键。",
+    "shortcutMissing": "“搁置”没有设置快捷键。如果其他扩展已占用这些按键，Chrome 会将其留空：请停用该扩展，或在快捷键页面选择其他按键。",
     "openShelf": "打开搁置区",
     "openShelfHint": "直接打开搁置区页面。如果你使用浏览器自带的新标签页，这会很方便。",
     "suggestSites": "推荐常访问的网站",
@@ -190,7 +195,6 @@
   },
   "shelf": {
     "empty": "从扩展菜单搁置标签页或分组后，它会连同日期保存在这里。",
-    "setShortcut": "为“搁置”设置快捷键",
     "emptyWithShortcut": "从扩展菜单搁置标签页（$1）或分组后，它会连同日期保存在这里。",
     "openNow": "当前已打开：",
     "stashGroup": "搁置",

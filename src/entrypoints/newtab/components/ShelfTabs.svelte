@@ -7,7 +7,6 @@
   import { useSetting } from '@/lib/settings.svelte';
   import { isLinkDrag, LINK_DRAG_TYPE, onDragFinished, parseLinkDrag } from '@/lib/drag';
   import { moveOutOfGroup } from '@/lib/shelf-actions';
-  import { canOpenShortcuts, openShortcutsPage } from '@/lib/shortcuts-page';
   import Icon from '@/lib/ui/Icon.svelte';
   import StashedTabs from './StashedTabs.svelte';
 
@@ -19,8 +18,6 @@
   let query = $state('');
   let message = $state('');
   let shortcut = $state('');
-  /** The browser answered, so an empty `shortcut` really means "not assigned" and not "could not ask". */
-  let shortcutKnown = $state(false);
   let timer: ReturnType<typeof setTimeout>;
 
   function showError(text: string) {
@@ -35,9 +32,7 @@
     try {
       void Promise.resolve(chrome.commands?.getAll())
         .then((all) => {
-          if (!alive || !Array.isArray(all)) return;
-          shortcut = all.find((c) => c.name === 'stash-tab')?.shortcut ?? '';
-          shortcutKnown = true;
+          if (alive) shortcut = all?.find((c) => c.name === 'stash-tab')?.shortcut ?? '';
         })
         .catch(() => {});
     } catch {
@@ -141,10 +136,6 @@
 
   {#if isEmpty}
     <p class="empty">{shortcut ? t('shelf.emptyWithShortcut', shortcut) : t('shelf.empty')}</p>
-    <!-- Chrome leaves a suggested key unset when another extension (a second copy of this one) has it: say so. -->
-    {#if shortcutKnown && !shortcut && canOpenShortcuts()}
-      <p class="set-shortcut"><button onclick={() => void openShortcutsPage()}>{t('shelf.setShortcut')}</button></p>
-    {/if}
     <ul class="hints">
       <li>{t('shelf.hintQuote')}</li>
       <li>{t('shelf.hintSwipe')}</li>
@@ -155,7 +146,6 @@
 
 <style>
   .loose { border-radius: 10px; }
-  .set-shortcut { margin: 0 0 12px; padding: 0 8px; }
   .loose.armed { outline: 2px dashed var(--border-strong); outline-offset: 4px; min-height: 64px; }
   .loose.over { outline-color: var(--accent); background: var(--hover); }
   .drophint { margin: 0 0 8px; color: var(--secondary); text-align: center; pointer-events: none; }

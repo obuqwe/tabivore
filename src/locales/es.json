@@ -5,6 +5,11 @@
   "cmdStashGroup": "Apartar el grupo de la pestaña actual",
   "cmdStashTabKeep": "Apartar la pestaña actual y dejarla abierta",
   "cmdStashTabClose": "Apartar la pestaña actual y cerrarla",
+  "shortcutNotice": {
+    "text": "El atajo para guardar pestañas no está asignado. Puede que otra extensión use esas teclas.",
+    "set": "Asignar atajo",
+    "hide": "Ocultar"
+  },
   "common": {
     "cancel": "Cancelar",
     "save": "Guardar",
@@ -79,7 +84,7 @@
     "shortcuts": "Atajos de teclado",
     "shortcutNone": "sin asignar",
     "shortcutsChange": "Cambiar atajos…",
-    "shortcutMissing": "Guardar en la estantería no tiene atajo. Chrome lo deja sin asignar si otra extensión, por ejemplo una segunda copia de Tabivore, ya usa esas teclas: quita la otra o elige teclas en la página de atajos.",
+    "shortcutMissing": "Guardar en la estantería no tiene atajo. Chrome lo deja sin asignar si otra extensión ya usa esas teclas: desactívala o elige otras teclas en la página de atajos.",
     "openShelf": "Abrir el estante",
     "openShelfHint": "Abre la página del estante directamente. Útil si usas la pestaña nueva del propio navegador.",
     "suggestSites": "Sugerir sitios visitados con frecuencia",
@@ -190,7 +195,6 @@
   },
   "shelf": {
     "empty": "Aparta una pestaña o un grupo desde el menú de la extensión y se guardará aquí con su fecha.",
-    "setShortcut": "Asignar un atajo para guardar",
     "emptyWithShortcut": "Aparta una pestaña ($1) o un grupo desde el menú de la extensión y se guardará aquí con su fecha.",
     "openNow": "Abierto ahora:",
     "stashGroup": "Apartar",

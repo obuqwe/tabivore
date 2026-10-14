@@ -5,6 +5,11 @@
   "cmdStashGroup": "Stash the group of the current tab",
   "cmdStashTabKeep": "Stash the current tab and keep it open",
   "cmdStashTabClose": "Stash the current tab and close it",
+  "shortcutNotice": {
+    "text": "The shortcut for stashing a tab is not set. Another extension may be using these keys.",
+    "set": "Set a shortcut",
+    "hide": "Hide"
+  },
   "common": {
     "cancel": "Cancel",
     "save": "Save",
@@ -79,7 +84,7 @@
     "shortcuts": "Keyboard shortcuts",
     "shortcutNone": "not set",
     "shortcutsChange": "Change shortcuts…",
-    "shortcutMissing": "Stashing has no shortcut. Chrome leaves it unset when another extension, for example a second copy of Tabivore, already uses these keys: remove the other one or choose keys on the shortcuts page.",
+    "shortcutMissing": "Stashing has no shortcut. Chrome leaves it unset when another extension already uses these keys: turn that one off or choose different keys on the shortcuts page.",
     "openShelf": "Open the shelf",
     "openShelfHint": "Opens the shelf page directly. Handy if you use the browser’s own new tab page.",
     "suggestSites": "Suggest frequently visited sites",
@@ -190,7 +195,6 @@
   },
   "shelf": {
     "empty": "Stash a tab or a group from the extension menu and it will be kept here with its date.",
-    "setShortcut": "Set a shortcut for stashing",
     "emptyWithShortcut": "Stash a tab ($1) or a group from the extension menu and it will be kept here with its date.",
     "openNow": "Open now:",
     "stashGroup": "Stash",
