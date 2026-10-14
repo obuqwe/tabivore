@@ -101,6 +101,8 @@ kbd {
   background: var(--page); border: 1px solid var(--border); border-radius: 6px; padding: 1px 7px;
 }
 em { color: var(--muted); font-style: normal; font-size: 13px; }
+.shortcuts li.unset em { color: var(--accent); font-weight: 700; }
+.warn { display: block; margin-top: 8px; color: var(--accent); }
 .visually-hidden {
   position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
   clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;

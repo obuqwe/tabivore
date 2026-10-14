@@ -39,6 +39,8 @@
   let ready = $state(false);
   let used = $state(0);
   let shortcuts = $state<ShortcutRow[]>([]);
+  /** The list came back and the main command has no keys: usually another extension (a second copy) holds them. */
+  const stashShortcutMissing = $derived(shortcuts.length > 0 && !shortcuts.find((c) => c.name === 'stash-tab')?.shortcut);
   let suggestTopSites = $state(true);
   const auto = stored(autoBackupItem, DEFAULT_AUTO_BACKUP);
   let autoNote = $state('');
@@ -319,12 +321,13 @@
         <span id="shortcuts-label">{t('options.shortcuts')}</span>
         <ul class="shortcuts" aria-labelledby="shortcuts-label">
           {#each shortcuts as command (command.name)}
-            <li>
+            <li class:unset={command.name === 'stash-tab' && !command.shortcut}>
               <span>{command.description}</span>
               {#if command.shortcut}<kbd>{command.shortcut}</kbd>{:else}<em>{t('options.shortcutNone')}</em>{/if}
             </li>
           {/each}
         </ul>
+        {#if stashShortcutMissing}<small class="warn" role="note">{t('options.shortcutMissing')}</small>{/if}
         {#if canOpenShortcuts()}
           <div><button onclick={() => void openShortcutsPage()}>{t('options.shortcutsChange')}</button></div>
         {/if}

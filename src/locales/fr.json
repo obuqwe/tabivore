@@ -79,6 +79,7 @@
     "shortcuts": "Raccourcis clavier",
     "shortcutNone": "non défini",
     "shortcutsChange": "Modifier les raccourcis…",
+    "shortcutMissing": "Aucun raccourci pour mettre de côté. Chrome le laisse vide si une autre extension, par exemple une seconde copie de Tabivore, utilise déjà ces touches : supprimez l’autre ou choisissez des touches sur la page des raccourcis.",
     "openShelf": "Ouvrir l’étagère",
     "openShelfHint": "Ouvre directement la page de l’étagère. Pratique si vous utilisez le nouvel onglet du navigateur.",
     "suggestSites": "Suggérer les sites les plus visités",
@@ -189,6 +190,7 @@
   },
   "shelf": {
     "empty": "Mettez de côté un onglet ou un groupe depuis le menu de l’extension : il sera conservé ici avec sa date.",
+    "setShortcut": "Définir un raccourci pour mettre de côté",
     "emptyWithShortcut": "Mettez de côté un onglet ($1) ou un groupe depuis le menu de l’extension : il sera conservé ici avec sa date.",
     "openNow": "Ouvert maintenant :",
     "stashGroup": "Mettre de côté",
