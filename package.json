@@ -2,12 +2,16 @@
   "name": "tabivore",
   "description": "Swipe back closes a link-opened tab + a new tab page with a shelf for stashed tabs, quotes and notes",
   "private": true,
-  "version": "0.1.2",
+  "version": "0.1.4",
   "type": "module",
   "scripts": {
     "dev": "wxt",
+    "dev:firefox": "wxt -b firefox",
     "build": "wxt build",
+    "build:firefox": "wxt build -b firefox",
     "zip": "wxt zip",
+    "zip:firefox": "wxt zip -b firefox",
+    "lint:firefox": "web-ext lint --source-dir dist/firefox-mv3",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "postinstall": "wxt prepare",
     "test": "vitest run"

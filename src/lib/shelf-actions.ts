@@ -18,6 +18,7 @@ import {
   undoMoveBetweenGroupsChecked,
   undoMoveOutOfGroup,
   undoMoveToGroup,
+  undoName,
   type Annotation,
   type MoveOutOfGroup,
   type MoveToGroup,
@@ -55,7 +56,8 @@ export async function deleteTabs(ids: string[]): Promise<void> {
   if (removed.length === 0) return;
   refocus();
   const back = removed.map((r) => r.item.id);
-  offerUndo(removed.length === 1 ? t('undo.removed') : t('undo.removedMany', tabsCount(removed.length)), async (): Promise<boolean> => {
+  const message = removed.length === 1 ? t('undo.removedNamed', undoName(removed[0]!.item)) : t('undo.removedMany', tabsCount(removed.length));
+  offerUndo(message, async (): Promise<boolean> => {
     let applied = false;
     await updateItem(stashedTabsItem, (list) => {
       const result = restoreStashedTabs(list, removed);

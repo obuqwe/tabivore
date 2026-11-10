@@ -1,5 +1,6 @@
 <script lang="ts">
   import { hueIndex, letterOf, domainOf } from '@/lib/shelf';
+  import { keptIcon } from '@/lib/site-icons.svelte';
 
   let { url, title = '', size = 24 }: { url: string; title?: string; size?: number } = $props();
 
@@ -7,13 +8,15 @@
   let failedSrc = $state('');
 
   const src = $derived.by(() => {
+    // Firefox has no _favicon page: the icon the extension kept for the site, or the letter.
+    if (import.meta.env.FIREFOX) return keptIcon(url) ?? '';
     const icon = new URL(chrome.runtime.getURL('/_favicon/'));
     icon.searchParams.set('pageUrl', url);
     icon.searchParams.set('size', String(size * 2));
     return icon.toString();
   });
 
-  const failed = $derived(failedSrc === src);
+  const failed = $derived(!src || failedSrc === src);
 </script>
 
 <span

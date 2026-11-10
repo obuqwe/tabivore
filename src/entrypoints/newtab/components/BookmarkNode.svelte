@@ -1,5 +1,6 @@
 <script lang="ts">
   import { t } from '@/lib/t';
+  import { bookmarkRoot } from '@/lib/bookmark-roots';
   import { countBookmarks } from '@/lib/shelf';
   import Favicon from '@/lib/ui/Favicon.svelte';
   import Icon from '@/lib/ui/Icon.svelte';
@@ -13,8 +14,10 @@
   type Node = chrome.bookmarks.BookmarkTreeNode;
 
   // Looked up when shown, so the names follow a language change.
-  const rootTitle = (id: string): string | undefined =>
-    ({ '1': t('bookmarks.bar'), '2': t('bookmarks.other'), '3': t('bookmarks.mobile') })[id];
+  const rootTitle = (id: string): string | undefined => {
+    const root = bookmarkRoot(id);
+    return root && { bar: t('bookmarks.bar'), other: t('bookmarks.other'), mobile: t('bookmarks.mobile') }[root];
+  };
 
   let {
     node,

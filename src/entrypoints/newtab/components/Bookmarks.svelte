@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t } from '@/lib/t';
   import { domainOf } from '@/lib/shelf';
+  import { bookmarkBarId } from '@/lib/bookmark-roots';
   import { bookmarkOpenItem, updateItem } from '@/lib/shelf-storage';
   import { stored } from '@/lib/stored.svelte';
   import Favicon from '@/lib/ui/Favicon.svelte';
@@ -13,7 +14,7 @@
 
   type Node = chrome.bookmarks.BookmarkTreeNode;
 
-  const openFolders = stored(bookmarkOpenItem, ['1']);
+  const openFolders = stored(bookmarkOpenItem, [bookmarkBarId()]);
 
   let roots = $state<Node[]>([]);
   let query = $state('');
@@ -25,7 +26,7 @@
   async function load() {
     try {
       const [tree] = await chrome.bookmarks.getTree();
-      roots = (tree?.children ?? []).filter((root) => (root.children?.length ?? 0) > 0 || root.id === '1');
+      roots = (tree?.children ?? []).filter((root) => (root.children?.length ?? 0) > 0 || root.id === bookmarkBarId());
       revision++;
     } catch {
       /* the tree stays as it was */
@@ -44,8 +45,9 @@
       chrome.bookmarks.onRemoved,
       chrome.bookmarks.onChanged,
       chrome.bookmarks.onMoved,
-      chrome.bookmarks.onChildrenReordered,
-    ] as chrome.events.Event<() => void>[];
+      // Firefox has no such event: left out of its build, and skipped if a browser lacks it anyway.
+      ...(import.meta.env.FIREFOX ? [] : [chrome.bookmarks.onChildrenReordered]),
+    ].filter(Boolean) as chrome.events.Event<() => void>[];
     for (const event of events) event.addListener(soon);
     return () => {
       clearTimeout(timer);

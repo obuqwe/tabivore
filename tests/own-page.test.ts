@@ -34,7 +34,7 @@ describe('isFirstInstall', () => {
 describe('shortcuts', () => {
   const commands = [
     { name: '_execute_action', shortcut: '' },
-    { name: 'stash-tab', description: 'Stash', shortcut: 'Alt+Shift+S' },
+    { name: 'stash-tab', description: 'Stash', shortcut: '⌥⇧S' },
     { name: 'stash-tab-keep', description: 'Keep' },
     { description: 'nameless' },
   ];
@@ -43,7 +43,7 @@ describe('shortcuts', () => {
     expect(shortcutRows(commands)[1]!.shortcut).toBe('');
   });
   it('gives the key of one command or an empty string', () => {
-    expect(shortcutOf(commands, 'stash-tab')).toBe('Alt+Shift+S');
+    expect(shortcutOf(commands, 'stash-tab')).toBe('⌥⇧S');
     expect(shortcutOf(commands, 'stash-tab-keep')).toBe('');
     expect(shortcutOf(commands, 'nope')).toBe('');
   });

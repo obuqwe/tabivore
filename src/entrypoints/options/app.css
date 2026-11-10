@@ -23,10 +23,13 @@ body {
   margin: 0;
   background: var(--page);
   color: var(--text);
-  font: 400 14px/1.5 var(--font);
+  /* An app screen, not a reading page: the landing's 19px is too loose here, 16px keeps the cards compact. */
+  font: 400 16px/1.45 var(--font);
+  font-kerning: normal;
 }
 main {
-  max-width: 600px;
+  /* about 70 characters a line inside a card at 16px */
+  max-width: 640px;
   margin: 40px auto 64px;
   padding: 0 16px;
   display: grid;
@@ -34,7 +37,7 @@ main {
 }
 header { display: flex; align-items: center; gap: 14px; margin-bottom: 8px; }
 header img { border-radius: 11px; }
-h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
+h1 { margin: 0; font-size: 28px; line-height: 1.15; font-weight: 800; letter-spacing: -0.01em; text-wrap: balance; }
 .card {
   display: grid;
   gap: 18px;
@@ -45,9 +48,9 @@ h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
 }
 h2 {
   margin: 0;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 700;
-  letter-spacing: 0.07em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--accent);
 }
@@ -57,12 +60,12 @@ h2 {
 .switch { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; }
 .switch input { margin-top: 4px; }
 a { color: var(--accent); }
-small { color: var(--muted); font-size: 13px; line-height: 1.45; }
+small { color: var(--muted); font-size: 14px; line-height: 1.45; }
 strong { font-weight: 700; }
 input[type='range'] { width: 100%; accent-color: var(--accent); }
 input[type='checkbox'] { accent-color: var(--accent); width: 16px; height: 16px; flex: none; }
 textarea {
-  font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
+  font: 14px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
   color: inherit;
   background: var(--page);
   border: 1px solid var(--border-strong);
@@ -97,10 +100,10 @@ button.primary:hover { background: color-mix(in srgb, var(--accent-solid), #fff 
 .shortcuts { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .shortcuts li { display: flex; justify-content: space-between; gap: 12px; align-items: center; }
 kbd {
-  font: 12px ui-monospace, SFMono-Regular, Menlo, monospace;
+  font: 13px ui-monospace, SFMono-Regular, Menlo, monospace;
   background: var(--page); border: 1px solid var(--border); border-radius: 6px; padding: 1px 7px;
 }
-em { color: var(--muted); font-style: normal; font-size: 13px; }
+em { color: var(--muted); font-style: normal; font-size: 14px; }
 .shortcuts li.unset em { color: var(--accent); font-weight: 700; }
 .warn { display: block; margin-top: 8px; color: var(--accent); }
 .visually-hidden {
@@ -131,7 +134,7 @@ em { color: var(--muted); font-style: normal; font-size: 13px; }
 .report.failed { color: var(--danger); }
 details { display: grid; gap: 8px; }
 details textarea { margin-top: 8px; width: 100%; }
-summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+summary { cursor: pointer; color: var(--muted); font-size: 14px; }
 button:disabled { opacity: 0.5; cursor: default; }
 button:disabled:hover { border-color: var(--border-strong); }
 ::placeholder { color: var(--muted); opacity: 1; }

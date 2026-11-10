@@ -23,6 +23,16 @@ export function isUndoKey(event: Pick<KeyboardEvent, 'key' | 'code' | 'ctrlKey' 
   return mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
 }
 
+/** True for Cmd+Shift+C (macOS) or Ctrl+Shift+C (elsewhere): "copy the link", which Chromium also gives DevTools. */
+export function isCopyLinkKey(event: Pick<KeyboardEvent, 'key' | 'code' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey'>, mac = isMac()): boolean {
+  if (!event.shiftKey || event.altKey) return false;
+  if (event.code !== 'KeyC' && event.key.toLowerCase() !== 'c') return false;
+  return mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
+}
+
+/** "Copy the link" as this keyboard writes it: the swipe script takes this key on pages even without the command. */
+export const copyLinkKeyLabel = (mac = isMac()): string => (mac ? '⇧⌘C' : 'Ctrl+Shift+C');
+
 /** True when the key goes to a text control (a field, a text area, a select, editable content), which keeps its own Ctrl+Z. */
 export function isTextTarget(target: EventTarget | null): boolean {
   const el = target as Element | null;

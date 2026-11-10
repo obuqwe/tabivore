@@ -77,7 +77,7 @@
   }
   dialog::backdrop { background: rgba(0, 0, 0, 0.35); }
   form { display: grid; gap: 12px; padding: 18px; }
-  h3 { margin: 0; font-size: 18px; font-weight: 700; }
+  h3 { margin: 0; font-size: 20px; line-height: 1.2; font-weight: 800; }
   label { display: grid; gap: 4px; color: var(--secondary); }
   .error { margin: 0; color: var(--danger); }
   .actions { display: flex; gap: 8px; margin-top: 4px; }

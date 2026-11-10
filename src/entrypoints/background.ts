@@ -6,6 +6,7 @@ import { installErrorLogging, logError } from '@/lib/error-log';
 import { traceGesture } from '@/lib/gesture-log';
 import { cleanDetail, isGestureEvent } from '@/lib/gesture-trace';
 import { syncActionTitle } from '@/lib/action';
+import { syncCopyLinkKey } from '@/lib/copy-link-key';
 import { ensureLocale } from '@/lib/locale-prefs';
 import { isFirstInstall, openOwnPage } from '@/lib/own-page';
 import { noteTexts } from '@/lib/note-texts';
@@ -26,6 +27,34 @@ async function linkTextFrom(tabId: number | undefined, url: string): Promise<str
     return (await chrome.tabs.sendMessage<BackgroundMessage, string>(tabId, message, { frameId: 0 })) || undefined;
   } catch {
     return undefined; // page we cannot script, or a link inside a frame
+  }
+}
+
+/**
+ * Copy the tab's address and say so on its page. Firefox's background may write while its key press is handled;
+ * Chromium's worker has no clipboard, so the page copies (`copied`: it already did, on Cmd+Shift+C). Browser
+ * pages have no script to copy for us, so nothing happens there.
+ */
+async function copyLink(tabId: number | undefined, url: string, copied?: boolean) {
+  try {
+    if (import.meta.env.FIREFOX) {
+      copied ??= await navigator.clipboard.writeText(url).then(
+        () => true,
+        () => false,
+      );
+    }
+    if (tabId === undefined) return;
+    const here: BackgroundMessage = { type: 'copy-link-here' };
+    copied ??= await chrome.tabs.sendMessage<BackgroundMessage, boolean>(tabId, here, { frameId: 0 }).then(
+      (done) => done === true,
+      () => undefined,
+    );
+    if (copied === undefined) return;
+    await ensureLocale();
+    const message: BackgroundMessage = { type: 'link-copied', text: copied ? t('note.linkCopied') : t('note.linkNotCopied') };
+    await chrome.tabs.sendMessage(tabId, message, { frameId: 0 }).catch(() => {});
+  } catch (error) {
+    void logError('background', error);
   }
 }
 
@@ -72,6 +101,14 @@ async function runUiCommand(message: UiMessage, incognito = false): Promise<Comm
   });
 }
 
+/** Wait for a burst of tab events (a group opening, a page loading its title) to end before saving the group. */
+const GROUP_SYNC_DELAY_MS = 1500;
+let groupSyncTimer: ReturnType<typeof setTimeout> | undefined;
+function scheduleGroupSync() {
+  clearTimeout(groupSyncTimer);
+  groupSyncTimer = setTimeout(() => void stash.syncLiveGroups().catch((error) => logError('group-sync', error)), GROUP_SYNC_DELAY_MS);
+}
+
 export default defineBackground(() => {
   installErrorLogging('background');
   // Listeners must be registered synchronously so a sleeping worker wakes up for them.
@@ -80,6 +117,21 @@ export default defineBackground(() => {
   chrome.tabs.onRemoved.addListener((tabId) => void tabs.onTabRemoved(tabId));
   chrome.tabs.onReplaced.addListener((added, removed) => void tabs.onTabReplaced(added, removed));
   chrome.tabs.onDetached.addListener((tabId, info) => void tabs.onTabDetached(tabId, info));
+
+  // Saved groups follow their open groups: any change of a grouped tab, or of a group, saves it again.
+  const NO_GROUP = -1;
+  chrome.tabs.onUpdated.addListener((_tabId, change, tab) => {
+    const grouped = (tab.groupId ?? NO_GROUP) !== NO_GROUP || change.groupId !== undefined;
+    // A finished load counts too: a group is not saved while one of its tabs loads (stash.syncLiveGroups).
+    const changed = change.url !== undefined || change.title !== undefined || change.groupId !== undefined || change.status === 'complete';
+    if (grouped && changed) scheduleGroupSync();
+  });
+  chrome.tabs.onRemoved.addListener(scheduleGroupSync);
+  chrome.tabs.onMoved.addListener(scheduleGroupSync);
+  chrome.tabs.onAttached.addListener(scheduleGroupSync);
+  chrome.tabGroups.onCreated.addListener(scheduleGroupSync);
+  chrome.tabGroups.onUpdated.addListener(scheduleGroupSync);
+  chrome.tabGroups.onRemoved.addListener(scheduleGroupSync);
 
   chrome.runtime.onMessage.addListener((message: ContentMessage | UiMessage, sender, sendResponse) => {
     if (isUiMessage(message)) {
@@ -115,6 +167,11 @@ export default defineBackground(() => {
       if (isGestureEvent(message.event)) void traceGesture(message.event, cleanDetail(message.detail));
       return false;
     }
+    if (message.type === 'copy-link') {
+      if (sender.tab?.url) void copyLink(tabId, sender.tab.url, message.copied);
+      void syncCopyLinkKey().catch((error) => logError('background', error)); // the key may have been reassigned since
+      return false;
+    }
     if (message.type === 'stash-with-note') {
       void stash.stashTab(tabId, { quote: message.quote, note: message.note }).then(sendResponse);
       return true;
@@ -130,6 +187,7 @@ export default defineBackground(() => {
     // One-off versions that ignore "close after stashing"; no default keys (assign at chrome://extensions/shortcuts).
     if (command === 'stash-tab-keep') void stash.stashTab(tabId, {}, false);
     if (command === 'stash-tab-close') void stash.stashTab(tabId, {}, true);
+    if (command === 'copy-link' && tab?.url) void copyLink(tab.id, tab.url);
   });
 
   // Menu titles follow the browser's language, so rebuild them on install and on every browser start.
@@ -141,7 +199,7 @@ export default defineBackground(() => {
   });
   chrome.runtime.onStartup.addListener(
     () =>
-      void Promise.all([createMenus(), syncActionTitle(), stash.syncArchiveAlarm(), syncAutoBackupAlarm()])
+      void Promise.all([stash.markBrowserStart(), createMenus(), syncActionTitle(), stash.syncArchiveAlarm(), syncAutoBackupAlarm()])
         .then(() => runAutoBackup())
         .catch((error) => logError('background', error)),
   );
@@ -158,6 +216,7 @@ export default defineBackground(() => {
   // The auto-archive alarm follows its setting.
   watchSettings((settings) => {
     void applyPrefs(settings).catch((error) => logError('background', error));
+    if (settings.syncGroups) scheduleGroupSync();
     void stash.syncArchiveAlarm().catch((error) => logError('background', error));
   });
   void loadSettings().then(applyPrefs).catch((error) => logError('background', error));
@@ -199,4 +258,6 @@ export default defineBackground(() => {
   void stash.syncArchiveAlarm().catch((error) => logError('background', error));
 
   void tabs.syncFromTabs();
+  // Every wake of the worker: the command's key can only be changed by hand, and there is no event for it.
+  void syncCopyLinkKey().catch((error) => logError('background', error));
 });

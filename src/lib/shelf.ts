@@ -309,6 +309,11 @@ export function clip(text: string | undefined, max: number): string | undefined 
   return clean.length > max ? `${clean.slice(0, max - 1)}…` : clean;
 }
 
+/** The name of a removed stashed tab in an undo message: its title, else its address; at most `max` characters. */
+export function undoName(tab: { title?: string; url: string }, max = 40): string {
+  return clip(tab.title?.replace(/\s+/g, ' '), max) ?? clip(tab.url, max) ?? '';
+}
+
 export { NOTE_MAX, QUOTE_MAX };
 
 /** Replace the group with the same id in place, or put a new one on top. */
@@ -687,9 +692,10 @@ const NO_GROUP = -1;
 
 /**
  * Tabs auto-archive may put away: not looked at for `idleMs`, and not active, pinned,
- * grouped, playing sound or a page that cannot be stashed.
+ * grouped, playing sound or a page that cannot be stashed. Time before `notBefore` (the browser's start)
+ * does not count: a tab is not idle for the nights the browser was closed.
  */
-export function pickIdleTabs<T extends IdleTabLike>(tabs: T[], now: number, idleMs: number): T[] {
+export function pickIdleTabs<T extends IdleTabLike>(tabs: T[], now: number, idleMs: number, notBefore = 0): T[] {
   return tabs.filter(
     (t) =>
       t.id !== undefined &&
@@ -699,7 +705,7 @@ export function pickIdleTabs<T extends IdleTabLike>(tabs: T[], now: number, idle
       t.groupId === NO_GROUP &&
       isStashableUrl(t.url) &&
       t.lastAccessed !== undefined &&
-      now - t.lastAccessed >= idleMs,
+      now - Math.max(t.lastAccessed, notBefore) >= idleMs,
   );
 }
 
@@ -802,6 +808,11 @@ export function stepInPart<T extends { id: string; pinned?: boolean }>(list: T[]
   const next = shown[at + delta];
   if (at === -1 || !next || !shown[at]!.pinned !== !next.pinned) return list;
   return moveItem(shown, at, at + delta);
+}
+
+/** Would stepInPart move the item? False at the edge of its own part (or when it is not on the list): the buttons show that. */
+export function canStepInPart<T extends { id: string; pinned?: boolean }>(list: T[], id: string, delta: -1 | 1): boolean {
+  return stepInPart(list, id, delta) !== list;
 }
 
 /** An item taken off a list, with the place it had. */

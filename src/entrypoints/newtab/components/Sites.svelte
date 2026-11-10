@@ -7,7 +7,7 @@
   import { describeSaveError, moveBefore, newId, removeMany, restoreRemoved, type Removed, type Site } from '@/lib/shelf';
   import { findDuplicate } from '@/lib/site-list';
   import { sitesItem, updateItem } from '@/lib/shelf-storage';
-  import { notifyFailure, offerUndo } from '@/lib/undo.svelte';
+  import { notifyFailure, offerUndo, saveOrNotify } from '@/lib/undo.svelte';
   import { stored } from '@/lib/stored.svelte';
   import Favicon from '@/lib/ui/Favicon.svelte';
   import Icon from '@/lib/ui/Icon.svelte';
@@ -61,7 +61,7 @@
     event.preventDefault();
     const from = dragFrom; // the update runs later, after the drag state below is reset
     dragFrom = dropAt = null;
-    if (from !== null) void updateItem(sitesItem, (list) => moveBefore(list, from, id));
+    if (from !== null) void saveOrNotify(() => updateItem(sitesItem, (list) => moveBefore(list, from, id)));
   }
 
   /** The control to focus once the list is drawn again: moving a focused tile drops the focus. */
@@ -84,8 +84,11 @@
       return;
     }
     refocus = from;
-    void updateItem(sitesItem, (current) => stepItem(current, id, delta));
-    announce(t('reorder.moved', title, index + delta + 1, list.length));
+    // Said only once the move is written; a failure is reported next to the undo offers.
+    void saveOrNotify(() => updateItem(sitesItem, (current) => stepItem(current, id, delta))).then((saved) => {
+      if (saved) announce(t('reorder.moved', title, index + delta + 1, list.length));
+      else if (refocus === from) refocus = null;
+    });
   }
 
   function moveKey(event: KeyboardEvent, id: string) {
@@ -200,7 +203,7 @@
   /* :focus-visible, not :focus-within: a mouse click focuses the arrow but must not leave it shown */
   .tile:hover .moves, .tile:has(:focus-visible) .moves { opacity: 1; }
   .flip { display: inline-flex; transform: rotate(180deg); }
-  .add { border: 0; color: var(--muted); font-size: 12px; }
+  .add { border: 0; color: var(--muted); font-size: 13px; }
   .add:hover { background: var(--card); color: var(--text); }
   .plus {
     width: 36px; height: 36px; display: flex; align-items: center; justify-content: center;

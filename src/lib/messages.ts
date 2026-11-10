@@ -22,6 +22,8 @@ export type ContentMessage =
   | { type: 'swipe-close'; delayMs: number }
   /** From the note dialog on the page: stash this tab with a quote and/or a note. */
   | { type: 'stash-with-note'; quote?: string; note?: string }
+  /** Cmd+Shift+C on the page (Chromium), taken before DevTools could open its element picker; the page copied its address. */
+  | { type: 'copy-link'; copied: boolean }
   /** A decision of the swipe, for the trail kept for bug reports. `detail` is a short plain note, never an address. */
   | { type: 'gesture-trace'; event: GestureEvent; detail?: string };
 
@@ -41,6 +43,14 @@ export type BackgroundMessage =
   | { type: 'reveal' }
   /** This tab was just put on the shelf: show it on the page. */
   | { type: 'stashed'; /** Spoken to screen readers: the glow and the check mark are only visual. */ label?: string }
+  /** Stashing this tab failed: `text` is the reason, shown as a quiet note on the page (no cooldown, it is always said). */
+  | { type: 'stash-failed'; text: string }
+  /** The address of this tab was copied (or could not be): `text` says so as a quiet note on the page. */
+  | { type: 'link-copied'; text: string }
+  /** The copy command was pressed (Chromium): put this page's address on the clipboard, answer whether it worked. */
+  | { type: 'copy-link-here' }
+  /** Auto-archive asks before closing the tab: true when the user changed a field that is not saved yet. */
+  | { type: 'has-unsaved-input' }
   /** Ask for the text of the link that was right-clicked last; `url` guards against a stale answer. */
   | { type: 'link-text'; url: string }
   /** Open the "stash with a note" dialog; `quote` is the selection as the menu saw it. */

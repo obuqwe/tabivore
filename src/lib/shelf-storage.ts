@@ -1,8 +1,10 @@
 import { storage, type WxtStorageItem } from '@wxt-dev/storage';
 import type { Site, StashedGroup, StashedTab } from './shelf';
+import { bookmarkBarId } from './bookmark-roots';
 import { withLock } from './lock';
 import { STORAGE_SOFT_LIMIT, loadSettings } from './storage';
 import { isUntitledLabel } from './t';
+import { localBytesInUse } from './storage-bytes';
 
 export const sitesItem = storage.defineItem<Site[]>('local:sites', { fallback: [], version: 1 });
 export const stashedTabsItem = storage.defineItem<StashedTab[]>('local:stashedTabs', {
@@ -26,8 +28,8 @@ export const stashedGroupsItem = storage.defineItem<StashedGroup[]>('local:stash
 /** Hosts the user does not want suggested as permanent sites. */
 export const dismissedSuggestionsItem = storage.defineItem<string[]>('local:dismissedSuggestions', { fallback: [], version: 1 });
 
-/** Folder ids that are expanded in the bookmarks tree ("1" is the bookmarks bar). */
-export const bookmarkOpenItem = storage.defineItem<string[]>('local:bookmarkOpen', { fallback: ['1'], version: 1 });
+/** Folder ids that are expanded in the bookmarks tree; at first only the bookmarks bar. */
+export const bookmarkOpenItem = storage.defineItem<string[]>('local:bookmarkOpen', { fallback: [bookmarkBarId()], version: 1 });
 
 /** stashed group id -> id of the live Chrome tab group it was restored into (cleared on browser restart). */
 export const liveGroupsItem = storage.defineItem<Record<string, number>>('session:liveGroups', { fallback: {} });
@@ -42,7 +44,7 @@ async function assertRoom(item: WxtStorageItem<unknown, Record<string, unknown>>
   if (!item.key.startsWith('local:')) return;
   const growth = sizeOf(next) - sizeOf(current);
   if (growth <= 0 || (await loadSettings()).liftStorageLimit) return;
-  if ((await chrome.storage.local.getBytesInUse()) + growth > STORAGE_SOFT_LIMIT) {
+  if ((await localBytesInUse()) + growth > STORAGE_SOFT_LIMIT) {
     throw new Error('storage quota exceeded');
   }
 }

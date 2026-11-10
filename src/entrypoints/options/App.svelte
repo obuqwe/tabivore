@@ -7,13 +7,15 @@
   import { clearGestureLog } from '@/lib/gesture-log';
   import { FEEDBACK_URL, collectReport, downloadReport } from '@/lib/feedback';
   import { applyImport, downloadBackup, parseBackupFile, readAll, type ImportMode } from '@/lib/backup-io';
-  import { autoBackupItem, chooseBackupFolder, DEFAULT_AUTO_BACKUP, disableAutoBackup, restoreBackupAccess, runAutoBackup } from '@/lib/auto-backup';
+  import { autoBackupItem, canPickBackupFolder, chooseBackupFolder, DEFAULT_AUTO_BACKUP, disableAutoBackup, restoreBackupAccess, runAutoBackup } from '@/lib/auto-backup';
   import { stored } from '@/lib/stored.svelte';
   import { normalizeHosts } from '@/lib/excluded-hosts';
   import { shortcutRows, type ShortcutRow } from '@/lib/shortcuts';
   import { canOpenShortcuts, openShortcutsPage } from '@/lib/shortcuts-page';
   import { suggestionsEnabledItem } from '@/lib/suggestions-pref';
   import { DEFAULT_SETTINGS, STORAGE_SOFT_LIMIT, loadSettings, updateSettings, type Settings } from '@/lib/storage';
+  import { localBytesInUse } from '@/lib/storage-bytes';
+  import SiteAccessNotice from '@/lib/ui/SiteAccessNotice.svelte';
   import { cleanDensity } from '@/lib/density';
   import { openOwnPage } from '@/lib/own-page';
   import { PALETTE_FAMILIES, resolveThemePref } from '@/lib/palettes';
@@ -59,18 +61,25 @@
   const MAX_IMPORT_BYTES = 20 * 1024 * 1024;
 
   // Every source is read on its own, and the page is shown whatever fails: a missing number or list must not leave it empty.
+  /** Show the stored settings. Also after an import replaced them: the form must not save the old values back. */
+  async function showStoredSettings() {
+    const next = await loadSettings();
+    next.shelfDensity = cleanDensity(next.shelfDensity);
+    next.theme = resolveThemePref(next.theme);
+    settings = next;
+    clearTimeout(hostsTimer); // a pending save of the old list would undo the import
+    hostsTimer = undefined;
+    hostsText = settings.excludedHosts.join('\n');
+  }
   onMount(async () => {
     try {
-      settings = await loadSettings();
-      settings.shelfDensity = cleanDensity(settings.shelfDensity);
-      settings.theme = resolveThemePref(settings.theme);
-      hostsText = settings.excludedHosts.join('\n');
+      await showStoredSettings();
     } catch (error) {
       void logError('options', error);
     } finally {
       ready = true;
     }
-    used = await chrome.storage.local.getBytesInUse().catch(() => 0);
+    used = await localBytesInUse().catch(() => 0);
     suggestTopSites = await suggestionsEnabledItem.getValue().catch(() => true);
     void refreshReport().catch(() => {});
     shortcuts = await chrome.commands
@@ -112,12 +121,39 @@
     await refreshReport();
   }
 
-  async function save() {
+  /** Saves the settings. The sites text is rewritten only when `rewrite` is set: while the user types, it stays as typed. */
+  async function save(rewrite = true) {
     // what was pasted may be an address: keep the host name, lower case, without www and repeats
     settings.excludedHosts = normalizeHosts(hostsText.split('\n'));
-    hostsText = settings.excludedHosts.join('\n');
+    if (rewrite) hostsText = settings.excludedHosts.join('\n');
     const { enabled, threshold, invertDirection, excludedHosts } = $state.snapshot(settings);
     await updateSettings({ enabled, threshold, invertDirection, excludedHosts });
+  }
+
+  /** The sites field saves a short pause after the last key, and at once when it loses focus. */
+  const HOSTS_SAVE_PAUSE_MS = 400;
+  const SAVED_NOTE_MS = 2000;
+  let hostsTimer: ReturnType<typeof setTimeout> | undefined;
+  let hostsSaved = $state(false);
+  let savedTimer: ReturnType<typeof setTimeout> | undefined;
+
+  async function saveHosts(rewrite: boolean) {
+    clearTimeout(hostsTimer);
+    hostsTimer = undefined;
+    await save(rewrite);
+    hostsSaved = true;
+    clearTimeout(savedTimer);
+    savedTimer = setTimeout(() => (hostsSaved = false), SAVED_NOTE_MS);
+  }
+
+  function onHostsInput() {
+    clearTimeout(hostsTimer);
+    hostsTimer = setTimeout(() => void saveHosts(false), HOSTS_SAVE_PAUSE_MS);
+  }
+
+  /** A pause that has not ended yet is saved when the page is left, not dropped. */
+  function flushHosts() {
+    if (hostsTimer !== undefined) void saveHosts(false);
   }
 
   const saveArchive = () =>
@@ -184,7 +220,8 @@
       if (backupFirst) await downloadBackup();
       await applyImport(data, mode);
       report = { text: mode === 'merge' ? t('backup.doneMerge') : t('backup.doneReplace'), failed: false };
-      used = await chrome.storage.local.getBytesInUse();
+      if (mode === 'replace') await showStoredSettings().catch((error) => logError('options', error));
+      used = await localBytesInUse();
     } catch (error) {
       void logError('options', error);
       report = { text: t('backup.failed', describeSaveError(error)), failed: true };
@@ -193,7 +230,7 @@
 
   async function toggleStorageLimit() {
     await updateSettings({ liftStorageLimit: settings.liftStorageLimit });
-    used = await chrome.storage.local.getBytesInUse();
+    used = await localBytesInUse();
   }
 
   /** Every change of the new-tab layout: computes the next layout from the saved one and stores it. */
@@ -229,29 +266,32 @@
   }
 </script>
 
+<svelte:window onpagehide={flushHosts} />
+
 <main>
   <header>
     <img src="/icon/96.png" alt="" width="48" height="48" />
     <h1>Tabivore</h1>
   </header>
+  <SiteAccessNotice />
 
   {#if ready}
     <section class="card">
       <h2>{t('options.sectionSwipe')}</h2>
       <label class="switch">
-        <input type="checkbox" bind:checked={settings.enabled} onchange={save} />
+        <input type="checkbox" bind:checked={settings.enabled} onchange={() => void save()} />
         <span>{t('options.swipeClose')}</span>
       </label>
 
       <label class="field">
         <span>{t('options.threshold', settings.threshold)}</span>
-        <input type="range" min="60" max="500" step="10" bind:value={settings.threshold} onchange={save} />
+        <input type="range" min="60" max="500" step="10" bind:value={settings.threshold} onchange={() => void save()} />
         <small>{t('options.thresholdHint')}</small>
       </label>
 
       <div class="field">
         <label class="switch">
-          <input type="checkbox" bind:checked={settings.invertDirection} onchange={save} />
+          <input type="checkbox" bind:checked={settings.invertDirection} onchange={() => void save()} />
           <span>{t('options.invert')}</span>
         </label>
         <small>{t('options.invertHint')}</small>
@@ -259,8 +299,15 @@
 
       <label class="field">
         <span>{t('options.excluded')}</span>
-        <textarea rows="4" bind:value={hostsText} onchange={save} placeholder="figma.com"></textarea>
+        <textarea
+          rows="4"
+          bind:value={hostsText}
+          oninput={onHostsInput}
+          onblur={() => void saveHosts(true)}
+          placeholder="figma.com"
+        ></textarea>
       </label>
+      <small class="saved-note" aria-live="polite">{hostsSaved ? t('options.saved') : ''}</small>
     </section>
 
     <section class="card">
@@ -291,6 +338,18 @@
           <span>{t('options.closeAfterStash')}</span>
         </label>
         <small>{t('options.closeAfterStashHint')}</small>
+      </div>
+
+      <div class="field">
+        <label class="switch">
+          <input
+            type="checkbox"
+            bind:checked={settings.syncGroups}
+            onchange={() => updateSettings({ syncGroups: settings.syncGroups })}
+          />
+          <span>{t('options.syncGroups')}</span>
+        </label>
+        <small>{t('options.syncGroupsHint')}</small>
       </div>
 
       <div class="field">
@@ -515,6 +574,8 @@
         {/if}
       </div>
 
+      <!-- Firefox has no folder picker for pages, so the automatic backup is left out there. -->
+      {#if canPickBackupFolder()}
       <div class="field">
         <h3 class="sub">{t('backup.autoTitle')}</h3>
         <small>{t('backup.autoHint')}</small>
@@ -542,6 +603,7 @@
         {/if}
         {#if autoNote}<p class="report failed" role="alert">{autoNote}</p>{/if}
       </div>
+      {/if}
     </section>
 
     <section class="card">
@@ -570,5 +632,6 @@
   .sub { margin: 0; font-size: inherit; font-weight: 700; }
   .credits { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
   .credits li { display: flex; flex-wrap: wrap; gap: 4px 10px; }
-  .muted-text { color: var(--muted); font-size: 13px; }
+  .muted-text { color: var(--muted); font-size: 14px; }
+  .saved-note { min-height: 1.2em; color: var(--muted); }
 </style>

@@ -25,6 +25,8 @@ vi.mock('../src/lib/storage', () => ({ loadSettings: async () => ({ closeAfterSt
 vi.mock('../src/lib/locale-prefs', () => ({ ensureLocale: async () => {} }));
 vi.mock('../src/lib/action', () => ({ syncActionTitle: async () => {} }));
 vi.mock('../src/lib/error-log', () => ({ logError: async () => {} }));
+// The icon cache is Firefox-only and needs the extension's storage; stashing must not wait for it.
+vi.mock('../src/lib/site-icons', () => ({ rememberTabIcons: async () => {} }));
 vi.mock('../src/lib/motion', () => ({ closeDelayAfterStash: () => 0 }));
 
 import { restoreGroup, stashGroup } from '../src/lib/stash';

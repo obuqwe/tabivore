@@ -337,10 +337,10 @@
   /* Wraps instead of overflowing when the window is narrow or the text is enlarged. */
   .head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
   .heading { flex: 1 1 8rem; min-width: 0; display: flex; margin: 0; font-size: inherit; }
-  .title { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; border: 0; padding: 2px 4px; margin-left: -4px; font-size: 15px; font-weight: 700; text-align: left; }
+  .title { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; border: 0; padding: 2px 4px; margin-left: -4px; font-size: 16px; font-weight: 800; text-align: left; }
   .chevron { display: inline-flex; flex: none; transition: transform 0.18s ease; }
   .chevron.open { transform: rotate(90deg); }
-  .rename { flex: 1; padding: 3px 6px; font-size: 14px; }
+  .rename { flex: 1; padding: 3px 6px; font-size: 15px; }
   /* 1fr -> 0fr animates the row's height from its content to nothing without measuring it */
   .fold { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 0.22s cubic-bezier(0.33, 1, 0.68, 1), opacity 0.22s ease; }
   .fold.shut { grid-template-rows: 0fr; opacity: 0; }

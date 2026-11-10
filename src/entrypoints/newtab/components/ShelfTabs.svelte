@@ -7,6 +7,7 @@
   import { useSetting } from '@/lib/settings.svelte';
   import { isLinkDrag, LINK_DRAG_TYPE, onDragFinished, parseLinkDrag } from '@/lib/drag';
   import { moveOutOfGroup } from '@/lib/shelf-actions';
+  import { shortcutOf } from '@/lib/shortcuts';
   import Icon from '@/lib/ui/Icon.svelte';
   import StashedTabs from './StashedTabs.svelte';
 
@@ -32,7 +33,7 @@
     try {
       void Promise.resolve(chrome.commands?.getAll())
         .then((all) => {
-          if (alive) shortcut = all?.find((c) => c.name === 'stash-tab')?.shortcut ?? '';
+          if (alive && Array.isArray(all)) shortcut = shortcutOf(all, 'stash-tab');
         })
         .catch(() => {});
     } catch {
@@ -149,7 +150,7 @@
   .loose.armed { outline: 2px dashed var(--border-strong); outline-offset: 4px; min-height: 64px; }
   .loose.over { outline-color: var(--accent); background: var(--hover); }
   .drophint { margin: 0 0 8px; color: var(--secondary); text-align: center; pointer-events: none; }
-  .hints { margin: 0; padding: 0 8px 0 28px; color: var(--muted); font-size: 13px; display: grid; gap: 4px; }
+  .hints { margin: 0; padding: 0 8px 0 28px; color: var(--muted); font-size: 14px; display: grid; gap: 4px; }
   .error { margin: 0 0 8px; color: var(--danger); }
   .shelf-find { display: flex; align-items: center; gap: 8px; padding: 2px 10px; margin-bottom: 8px; color: var(--muted); }
   .shelf-find input { border: 0; background: transparent; padding: 6px 0; }

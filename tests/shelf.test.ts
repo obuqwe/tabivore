@@ -8,6 +8,7 @@ import {
   removeAnnotation,
   setAnnotationNote,
   clip,
+  undoName,
   colorOf,
   countBookmarks,
   describeSaveError,
@@ -208,15 +209,15 @@ describe('shelf helpers', () => {
     expect(isQuotaError(new Error('QUOTA_BYTES quota exceeded'))).toBe(true);
     expect(isQuotaError(new Error('Resource::kQuotaBytes quota exceeded'))).toBe(true);
     expect(isQuotaError('some other failure')).toBe(false);
-    expect(describeSaveError(new Error('quota exceeded'))).toBe('Не хватает места в хранилище. Удалите ненужное с полки или снимите лимит в настройках');
+    expect(describeSaveError(new Error('quota exceeded'))).toBe('Не\u00a0хватает места в\u00a0хранилище. Удалите ненужное с\u00a0полки или снимите лимит в\u00a0настройках');
     expect(describeSaveError(new Error('boom'))).toBe(genericErrorMessage());
   });
 
   it('formats byte sizes', () => {
-    expect(formatBytes(512)).toBe('512 Б');
-    expect(formatBytes(340 * 1024)).toBe('340 КБ');
-    expect(formatBytes(1258291)).toBe('1,2 МБ');
-    expect(formatBytes(10 * 1024 * 1024)).toBe('10 МБ');
+    expect(formatBytes(512)).toBe('512\u00a0Б');
+    expect(formatBytes(340 * 1024)).toBe('340\u00a0КБ');
+    expect(formatBytes(1258291)).toBe('1,2\u00a0МБ');
+    expect(formatBytes(10 * 1024 * 1024)).toBe('10\u00a0МБ');
   });
 
   it('keeps annotations when the same page is stashed again', () => {
@@ -269,6 +270,15 @@ describe('shelf helpers', () => {
     expect(clip('   ', 10)).toBeUndefined();
     expect(clip(undefined, 10)).toBeUndefined();
     expect(clip('abcdefghijkl', 5)).toBe('abcd…');
+  });
+
+  it('names a removed tab in the undo message: its title, else its address, cut short', () => {
+    expect(undoName({ title: '  Read\n  this   page ', url: 'https://a.test/x' })).toBe('Read this page');
+    expect(undoName({ title: '', url: 'https://a.test/x' })).toBe('https://a.test/x');
+    expect(undoName({ url: 'https://a.test/x' })).toBe('https://a.test/x');
+    const long = undoName({ title: 'a'.repeat(60), url: 'https://a.test' });
+    expect(long).toBe(`${'a'.repeat(39)}…`);
+    expect([...long]).toHaveLength(40);
   });
 
   it('finds the most recent open tab of the same site', () => {
@@ -337,6 +347,8 @@ describe('shelf helpers', () => {
       { ...base, id: 9, url: 'https://exactly.com/', lastAccessed: now - 12 * hour },
     ];
     expect(pickIdleTabs(tabs, now, 12 * hour).map((t) => t.id)).toEqual([1, 9]);
+    // the browser started 2 hours ago: nothing has been idle for 12 hours since
+    expect(pickIdleTabs(tabs, now, 12 * hour, now - 2 * hour)).toEqual([]);
   });
 
   it('groups history by site, most visited first, skipping permanent sites', () => {

@@ -17,11 +17,15 @@ vi.mock('../src/lib/storage', () => ({
 vi.mock('../src/lib/locale-prefs', () => ({ ensureLocale: async () => {} }));
 vi.mock('../src/lib/action', () => ({ syncActionTitle: async () => {} }));
 vi.mock('../src/lib/error-log', () => ({ logError: async () => {} }));
+// The icon cache is Firefox-only and needs the extension's storage; stashing must not wait for it.
+vi.mock('../src/lib/site-icons', () => ({ rememberTabIcons: async () => {} }));
 vi.mock('../src/lib/motion', () => ({ closeDelayAfterStash: () => 0 }));
 
-import { ARCHIVE_ALARM, BADGE_ALARM, archiveIdleTabs, stashGroup, stashLink, stashTab, syncArchiveAlarm } from '../src/lib/stash';
+import { ARCHIVE_ALARM, BADGE_ALARM, archiveIdleTabs, failureNotice, stashGroup, stashLink, stashTab, syncArchiveAlarm } from '../src/lib/stash';
+import { t } from '../src/lib/t';
 
 const remove = vi.fn(async () => {});
+const sendMessage = vi.fn(async () => {});
 const url = 'https://app.example.com/orders/42/items?tab=2#/details/7?x=1';
 
 beforeEach(() => {
@@ -29,13 +33,14 @@ beforeEach(() => {
   state.closeAfterStash = false;
   state.autoArchive = true;
   remove.mockClear();
+  sendMessage.mockClear();
   (globalThis as unknown as { chrome: unknown }).chrome = {
     alarms: { get: vi.fn(async () => undefined), create: vi.fn(async () => {}), clear: vi.fn(async () => true) },
     action: { setBadgeBackgroundColor: vi.fn(), setBadgeText: vi.fn(), setTitle: vi.fn() },
     tabs: {
       get: async () => ({ id: 5, windowId: 1, url, title: 'Order 42' }),
       query: async () => [{ id: 5 }, { id: 6 }],
-      sendMessage: async () => {},
+      sendMessage,
       remove,
     },
   };
@@ -142,6 +147,24 @@ describe('auto-archive', () => {
     expect(remove).toHaveBeenCalledWith([8]);
   });
 
+  it('leaves a tab whose page has a draft or a half-filled form', async () => {
+    chromeMock().tabs.query = async () => [{ ...idle, id: 7 }, { ...idle, id: 8 }, { id: 9, windowId: 1 }];
+    sendMessage.mockImplementation((async (tabId: number) => tabId === 7) as never);
+    expect(await archiveIdleTabs(now)).toBe(1);
+    expect(remove).toHaveBeenCalledWith([8]);
+    sendMessage.mockImplementation(async () => {});
+  });
+
+  it('does not count the time the browser was closed', async () => {
+    const session: Record<string, unknown> = { browserStartedAt: now - 3_600_000 / 2 };
+    (chromeMock() as unknown as { storage: unknown }).storage = {
+      session: { get: async (key: string) => ({ [key]: session[key] }), set: async (v: Record<string, unknown>) => Object.assign(session, v) },
+    };
+    chromeMock().tabs.query = async () => [{ ...idle, id: 8 }, { id: 9, windowId: 1 }];
+    expect(await archiveIdleTabs(now)).toBe(0);
+    expect(remove).not.toHaveBeenCalled();
+  });
+
   it('skips a tab that was visited, or closed, between the first look and the write', async () => {
     let call = 0;
     chromeMock().tabs.query = async () => {
@@ -194,5 +217,51 @@ describe('auto-archive', () => {
     alarms.get = vi.fn(async () => ({ name: ARCHIVE_ALARM }));
     await syncArchiveAlarm();
     expect(alarms.clear).toHaveBeenCalledWith(ARCHIVE_ALARM);
+  });
+});
+
+describe('failureNotice', () => {
+  it('says nothing when the stash worked', () => {
+    expect(failureNotice({ ok: true })).toBeUndefined();
+  });
+
+  it('carries the reason of a failure to the page', () => {
+    expect(failureNotice({ ok: false, error: 'why' })).toEqual({ type: 'stash-failed', text: 'why' });
+  });
+
+  it('falls back to a generic reason when there is none', () => {
+    expect(failureNotice({ ok: false })).toEqual({ type: 'stash-failed', text: t('err.generic') });
+  });
+});
+
+describe('stashTab page notice', () => {
+  const chromeMock = () => (globalThis as unknown as { chrome: { tabs: Record<string, unknown> } }).chrome;
+
+  it('tells the page of the tab why a stash failed', async () => {
+    chromeMock().tabs.get = async () => ({ id: 5, windowId: 1, url: 'chrome://settings', title: 'x' });
+    const result = await stashTab(5);
+    expect(result.ok).toBe(false);
+    expect(sendMessage).toHaveBeenCalledWith(5, { type: 'stash-failed', text: result.error }, { frameId: 0 });
+  });
+
+  it('tells the page of the active tab when no tab id is given', async () => {
+    const c = chromeMock() as unknown as { tabs: Record<string, unknown> };
+    c.tabs.query = async () => [{ id: 9, windowId: 1, url: 'chrome://newtab/', title: 'x' }];
+    await stashTab();
+    expect(sendMessage).toHaveBeenCalledWith(9, expect.objectContaining({ type: 'stash-failed' }), { frameId: 0 });
+  });
+
+  it('sends the success message only, never the failure one', async () => {
+    expect((await stashTab(5)).ok).toBe(true);
+    expect(sendMessage).toHaveBeenCalledTimes(1);
+    expect(sendMessage).toHaveBeenCalledWith(5, expect.objectContaining({ type: 'stashed' }), { frameId: 0 });
+  });
+
+  it('stays silent when the tab does not exist', async () => {
+    chromeMock().tabs.get = async () => {
+      throw new Error('No tab with id 5');
+    };
+    expect((await stashTab(5)).ok).toBe(false);
+    expect(sendMessage).not.toHaveBeenCalled();
   });
 });

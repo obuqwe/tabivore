@@ -8,6 +8,7 @@
   import { tick } from 'svelte';
   import {
     autoArchivedIds,
+    canStepInPart,
     clip,
     describeSaveError,
     domainOf,
@@ -62,6 +63,11 @@
 
   const togglePick = (id: string) => (picked = picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id]);
   const pickAll = () => (picked = allChosen ? [] : shown.map((tab) => tab.id));
+  /** The "select all" box shows a dash while only some of the tabs are ticked. */
+  const mixed = (node: HTMLInputElement, value: boolean) => {
+    node.indeterminate = value;
+    return { update: (next: boolean) => (node.indeterminate = next) };
+  };
   function endSelecting() {
     selecting = false;
     picked = [];
@@ -116,7 +122,9 @@
   let dragFrom = $state<string | null>(null);
   let dropAt = $state<string | null>(null);
   /** Positions in a filtered list are misleading, so reordering is off while searching. */
-  const reorderable = $derived(query.trim() === '' && !selecting);
+  // The arrows keep their place while selecting (hidden), so the titles are cut at the same width in both modes.
+  const ordered = $derived(query.trim() === '');
+  const reorderable = $derived(ordered && !selecting);
 
   // A drag can end without a row hearing of it (dropped elsewhere, Escape): the marks must not stay.
   $effect(() => {
@@ -345,10 +353,22 @@
 
 {#if shown.length > 0}
   <div class="bar">
+    <!-- One line in both modes: the box that ticks every tab sits in the column of the row boxes. -->
+    {#if selecting}
+      <label class="pickall" title={allChosen ? t('bulk.none') : t('bulk.all')}>
+        <input
+          class="pick"
+          type="checkbox"
+          checked={allChosen}
+          use:mixed={chosen.length > 0 && !allChosen}
+          onchange={pickAll}
+          aria-label={allChosen ? t('bulk.none') : t('bulk.all')}
+        />
+        <span class="muted" role="status">{t('bulk.selected', chosen.length)}</span>
+      </label>
+    {/if}
     <div class="tools" role="group" aria-label={t('bulk.tools')}>
       {#if selecting}
-        <span class="muted" role="status">{t('bulk.selected', chosen.length)}</span>
-        <button onclick={pickAll}>{allChosen ? t('bulk.none') : t('bulk.all')}</button>
         <button disabled={chosen.length === 0 || openBusy} onclick={() => void openMany(urlsOf(chosen))}>{t('bulk.open')}</button>
         <button class="danger" disabled={chosen.length === 0} onclick={() => removeMany(chosen)}>{t('bulk.delete')}</button>
         <button onclick={endSelecting}>{t('bulk.done')}</button>
@@ -397,6 +417,7 @@
         <div
           class="row"
           role="group"
+          class:selecting
           class:grab={reorderable}
           draggable={reorderable ? 'true' : 'false'}
           ondragstart={(e) => {
@@ -410,7 +431,8 @@
             e.dataTransfer!.setData(TAB_DRAG_TYPE, tab.id);
           }}
         >
-          {#if selecting}
+          <!-- Always drawn so the row can slide aside for it; out of reach while not selecting. -->
+          <span class="pickcol" inert={!selecting}>
             <input
               class="pick"
               type="checkbox"
@@ -418,8 +440,20 @@
               onchange={() => togglePick(tab.id)}
               aria-label={t('bulk.pick', tab.title || tab.url)}
             />
-          {/if}
-          <a class="grow link" data-act="open" href={tab.url} draggable="false" onclick={(e) => openOrSwitch(e, tab.url)}>
+          </span>
+          <a
+            class="grow link"
+            data-act="open"
+            href={tab.url}
+            draggable="false"
+            onclick={(e) => {
+              // While selecting, a click on the tab ticks it instead of opening it.
+              if (selecting) {
+                e.preventDefault();
+                togglePick(tab.id);
+              } else openOrSwitch(e, tab.url);
+            }}
+          >
             <Favicon url={tab.url} title={tab.title} size={compact ? 18 : 24} />
             <span class="grow">
               <span class="ellipsis block">{tab.title}</span>
@@ -437,11 +471,11 @@
               {/if}
             </span>
           </a>
-          {#if reorderable}
-            <button class="icon remove" data-act="up" aria-label={t('entry.moveUp', label(tab))} title={t('reorder.up')} onclick={(e) => step(tab.id, -1, e.currentTarget)}>
+          {#if ordered}
+            <button class="icon remove" class:held={selecting} inert={selecting} data-act="up" aria-label={t('entry.moveUp', label(tab))} aria-disabled={!canStepInPart(tabs.value, tab.id, -1)} title={t('reorder.up')} onclick={(e) => step(tab.id, -1, e.currentTarget)}>
               <span class="flip"><Icon name="chevron-down" size={13} /></span>
             </button>
-            <button class="icon remove" data-act="down" aria-label={t('entry.moveDown', label(tab))} title={t('reorder.down')} onclick={(e) => step(tab.id, 1, e.currentTarget)}>
+            <button class="icon remove" class:held={selecting} inert={selecting} data-act="down" aria-label={t('entry.moveDown', label(tab))} aria-disabled={!canStepInPart(tabs.value, tab.id, 1)} title={t('reorder.down')} onclick={(e) => step(tab.id, 1, e.currentTarget)}>
               <Icon name="chevron-down" size={13} />
             </button>
           {/if}
@@ -551,13 +585,31 @@
 {/each}
 
 <style>
-  .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin: 4px 0; }
-  .confirm { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin: 4px 0; padding-left: 8px; }
+  .pickall { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+  .confirm { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; }
   .confirm button { padding: 3px 9px; }
-  .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-left: auto; font-size: 13px; }
+  /* aria-disabled keeps the focus on a button that is at the edge; a click there only says so. */
+  /* Dimmed only while the row shows its buttons: on its own this rule outweighs `.row .remove` and kept the arrow visible. */
+  button.icon[aria-disabled='true'] { cursor: default; }
+  .row:is(:hover, :focus-within) button.icon[aria-disabled='true'] { opacity: 0.35; }
+  button.icon[aria-disabled='true']:hover { color: var(--muted); }
+  .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-left: auto; font-size: 14px; }
   .tools button { padding: 3px 9px; }
   .tools .danger { color: var(--danger); }
-  .pick { flex: none; width: auto; margin: 0; }
+  .pick { flex: none; width: 16px; height: 16px; margin: 0; padding: 0; accent-color: var(--accent-solid); cursor: pointer; }
+  /* The box column opens from nothing, pushing the tab to the right; the row's 10px gap opens with it. */
+  .pickcol {
+    flex: none; display: inline-flex; width: 0; margin-right: -10px; opacity: 0;
+    overflow: clip; overflow-clip-margin: 4px;
+    transition: width 0.18s ease, margin-right 0.18s ease, opacity 0.18s ease;
+  }
+  .row.selecting .pickcol { width: 16px; margin-right: 0; opacity: 1; }
+  /* The hidden arrows give back the 26px the box column takes, in step with it: the title keeps its width and is
+     cut at the same place in both modes. */
+  .row .remove[data-act='up'] { transition: margin-left 0.18s ease; }
+  .row .remove.held { visibility: hidden; }
+  .row .remove.held[data-act='up'] { margin-left: -26px; }
   .row .remove.on { opacity: 1; color: var(--accent); }
   .block { display: block; }
   .item { border-radius: 8px; }
@@ -570,7 +622,7 @@
   .item.detailed .preview { display: none; }
   .clip-quote, .clip-note {
     display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
-    overflow-wrap: anywhere; font-size: 13px; margin-top: 2px;
+    overflow-wrap: anywhere; font-size: 14px; margin-top: 2px;
   }
   .clip-quote { padding-left: 8px; border-left: 3px solid var(--accent); color: var(--secondary); font-style: italic; }
   .clip-note { color: var(--text); }
@@ -579,13 +631,13 @@
   .link { display: flex; align-items: center; gap: 10px; min-width: 0; }
   .peek {
     display: flex; align-items: center; gap: 6px; width: calc(100% - 42px); margin: 2px 8px 4px 42px;
-    border: 0; padding: 2px 4px; text-align: left; color: var(--muted); font-size: 12px;
+    border: 0; padding: 2px 4px; text-align: left; color: var(--muted); font-size: 13px;
   }
   .peek:hover { color: var(--text); background: var(--hover); }
-  .chip { flex: none; border: 1px solid var(--border-strong); border-radius: 10px; padding: 0 7px; font-size: 11px; }
+  .chip { flex: none; border: 1px solid var(--border-strong); border-radius: 10px; padding: 0 7px; font-size: 12px; }
   .preview { min-width: 0; color: var(--secondary); }
   .quote, .note, .editor { margin: 0 8px 8px 42px; }
-  .mover { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 8px 8px 42px; font-size: 13px; }
+  .mover { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 8px 8px 42px; font-size: 14px; }
   .mover button { padding: 2px 9px; }
   .quote {
     padding: 2px 8px; border-left: 3px solid var(--accent); max-height: 160px; overflow: auto;

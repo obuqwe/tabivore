@@ -3,6 +3,7 @@ import { errorLogItem } from './error-log';
 import { gestureLogItem } from './gesture-log';
 import { sitesItem, stashedGroupsItem, stashedTabsItem } from './shelf-storage';
 import { loadSettings } from './storage';
+import { localBytesInUse } from './storage-bytes';
 
 /**
  * Where bug reports go: a page on the developer's site that explains how to send the copied report.
@@ -21,7 +22,7 @@ export async function collectReport(): Promise<string> {
     stashedGroupsItem.getValue(),
     errorLogItem.getValue(),
     gestureLogItem.getValue(),
-    chrome.storage.local.getBytesInUse(),
+    localBytesInUse(),
     chrome.permissions.contains({ permissions: ['history'] }),
   ]);
   const { excludedHosts, ...rest } = settings;

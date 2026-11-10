@@ -58,12 +58,12 @@
     width: min(560px, 100%); margin: 0 auto; padding: 4px 16px;
     border-radius: 24px; color: var(--muted);
   }
-  .search input { border: 0; background: transparent; padding: 8px 0; font-size: 14px; }
+  .search input { border: 0; background: transparent; padding: 8px 0; font-size: 15px; }
   .search input:focus-visible { outline: none; }
   .search:focus-within { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: 1px; }
   @media (forced-colors: active) {
     .search:focus-within { outline-color: Highlight; }
   }
-  .problem { margin: 6px auto 0; width: min(560px, 100%); font-size: 13px; color: var(--muted); text-align: center; }
+  .problem { margin: 6px auto 0; width: min(560px, 100%); font-size: 14px; color: var(--muted); text-align: center; }
   .problem:empty { display: none; }
 </style>

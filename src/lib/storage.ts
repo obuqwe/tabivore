@@ -29,6 +29,8 @@ export interface Settings {
   liftStorageLimit: boolean;
   /** Close a tab (or group) after putting it on the shelf, to free its memory. */
   closeAfterStash: boolean;
+  /** While a saved group is open, its card on the shelf follows its tabs, name and color. */
+  syncGroups: boolean;
   /** A click on the toolbar icon puts the current tab on the shelf; off, it opens these settings. */
   stashOnIconClick: boolean;
   /** How much of each entry on the shelf is shown: one line, the usual lines, or with quotes and notes. */
@@ -56,6 +58,7 @@ export const DEFAULT_SETTINGS: Settings = {
   autoArchiveAfterHours: 12,
   liftStorageLimit: false,
   closeAfterStash: false,
+  syncGroups: true,
   stashOnIconClick: true,
   shelfDensity: 'standard',
   layout: DEFAULT_LAYOUT,

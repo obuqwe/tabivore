@@ -8,10 +8,15 @@
   import Bookmarks from './components/Bookmarks.svelte';
   import Search from './components/Search.svelte';
   import ShortcutNotice from './components/ShortcutNotice.svelte';
+  import SiteAccessNotice from '@/lib/ui/SiteAccessNotice.svelte';
   import ShelfGroups from './components/ShelfGroups.svelte';
   import ShelfTabs from './components/ShelfTabs.svelte';
   import Sites from './components/Sites.svelte';
   import UndoHost from './components/UndoHost.svelte';
+  import { rememberSavedSiteIcons, rememberTopSiteIcons } from '@/lib/site-icons';
+
+  // Firefox has no _favicon page: collect the icons the browser can give now (see site-icons.ts).
+  if (import.meta.env.FIREFOX) void rememberTopSiteIcons().then(rememberSavedSiteIcons);
 
   // The user's layout: which blocks are shown, where, and in how many columns.
   const layoutSetting = useSetting('layout');
@@ -49,6 +54,7 @@
   <Search />
   <BackupNotice />
   <ShortcutNotice />
+  <SiteAccessNotice />
   {#each topBlocks as block (block.id)}
     {@render blockView(block.id)}
   {/each}

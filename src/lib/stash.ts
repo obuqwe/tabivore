@@ -14,7 +14,9 @@ import {
   saveGroup,
   type StashedGroup,
 } from './shelf';
+import { findSavedGroup, isLoading, snapshotGroup, syncedGroup, type GroupSnapshot } from './group-sync';
 import { ensureLocale } from './locale-prefs';
+import { rememberTabIcons } from './site-icons';
 import { loadSettings } from './storage';
 import { t } from './t';
 import { liveGroupsItem, stashedGroupsItem, stashedTabsItem, updateItem } from './shelf-storage';
@@ -107,11 +109,14 @@ async function shouldClose(closeTab: boolean | undefined): Promise<boolean> {
  * Save a tab to the shelf; with "close after stashing" on, close it so it stops using memory.
  * `closeTab` overrides that setting for this one stash (true: close, false: keep open).
  */
-export function stashTab(tabId?: number, extras: StashExtras = {}, closeTab?: boolean): Promise<CommandResult> {
+export async function stashTab(tabId?: number, extras: StashExtras = {}, closeTab?: boolean): Promise<CommandResult> {
   const { noteUnavailable, ...annotationParts } = extras;
-  return serialReported(
+  // The tab the stash was asked for, once known: its page is told when the stash fails.
+  const target: { tab?: number } = {};
+  const result = await serialReported(
     async () => {
       const tab = tabId === undefined ? await activeTab() : await chrome.tabs.get(tabId).catch(() => undefined);
+      target.tab = tab?.id;
       // A tab that is still loading has no `url` yet, only the address it is going to.
       const url = tab?.url || tab?.pendingUrl;
       if (tab?.id === undefined || !isStashableUrl(url)) return fail(t('err.cantStashTab'));
@@ -127,6 +132,7 @@ export function stashTab(tabId?: number, extras: StashExtras = {}, closeTab?: bo
           ...(annotation ? { annotations: [annotation] } : {}),
         }),
       );
+      void rememberTabIcons([tab]);
       const confirmed = await confirmOnPage(tab.id);
       if (await shouldClose(closeTab)) {
         await new Promise((resolve) => setTimeout(resolve, closeDelayAfterStash(confirmed)));
@@ -136,15 +142,27 @@ export function stashTab(tabId?: number, extras: StashExtras = {}, closeTab?: bo
     },
     () => (noteUnavailable ? t('err.noteSkipped') : undefined),
   );
+  const notice = failureNotice(result);
+  if (notice && target.tab !== undefined) void tellPage(target.tab, notice);
+  return result;
 }
 
-/** Show on the page that the stash worked; false when it has no script to show it (browser pages, store). */
-async function confirmOnPage(tabId: number): Promise<boolean> {
-  const message: BackgroundMessage = { type: 'stashed', label: t('note.tabStashed') };
+/** What the page of a tab is told when stashing it failed; nothing when it worked (the page gets 'stashed' instead). */
+export function failureNotice(result: CommandResult): BackgroundMessage | undefined {
+  return result.ok ? undefined : { type: 'stash-failed', text: result.error || t('err.generic') };
+}
+
+/** Send a message to the page of a tab; false when it has no script to hear it (browser pages, store). */
+function tellPage(tabId: number, message: BackgroundMessage): Promise<boolean> {
   return chrome.tabs.sendMessage(tabId, message, { frameId: 0 }).then(
     () => true,
     () => false,
   );
+}
+
+/** Show on the page that the stash worked. */
+function confirmOnPage(tabId: number): Promise<boolean> {
+  return tellPage(tabId, { type: 'stashed', label: t('note.tabStashed') });
 }
 
 /** Save a link to the shelf without opening it. */
@@ -187,6 +205,7 @@ export function stashGroup(groupId?: number, closeTab?: boolean): Promise<Comman
       const pinned = list.find((g) => g.id === saved.id)?.pinned;
       return saveGroup(list, pinned ? { ...saved, pinned } : saved);
     });
+    void rememberTabIcons(tabs);
 
     if (await shouldClose(closeTab)) {
       // Tabs that cannot be stashed (browser pages) stay open and keep the group alive: keep the link to it too.
@@ -256,6 +275,65 @@ export function restoreGroup(savedId: string): Promise<CommandResult> {
   });
 }
 
+/**
+ * Keep saved groups in step with the open groups they are tied to (the "syncGroups" setting): added, closed
+ * and moved tabs, the name and the color. A group that is gone (closed, or its window) is untied and its card
+ * keeps the last state; after a browser restart gives the groups new ids, each is tied again to its card.
+ */
+export function syncLiveGroups(now: number = Date.now()): Promise<void> {
+  return serial(async () => {
+    if (!(await loadSettings()).syncGroups) return;
+    const saved = await stashedGroupsItem.getValue();
+    const live = await liveGroupsItem.getValue();
+    if (saved.length === 0 && Object.keys(live).length === 0) return;
+
+    const open = await chrome.tabGroups.query({}).catch(() => []);
+    const openIds = new Set(open.map((group) => group.id));
+    const savedIds = new Set(saved.map((group) => group.id));
+    // Ties to groups that closed, or to cards that were deleted, are dropped.
+    const links: Record<string, number> = Object.fromEntries(
+      Object.entries(live).filter(([savedId, groupId]) => openIds.has(groupId) && savedIds.has(savedId)),
+    );
+
+    const snapshots = new Map<string, GroupSnapshot>();
+    for (const group of open) {
+      const tabs = await chrome.tabs.query({ groupId: group.id }).catch(() => []);
+      if (tabs.length === 0 || tabs.some((tab) => tab.incognito)) continue; // private tabs never reach the shelf
+      const snapshot = snapshotGroup(group, tabs);
+      let savedId = Object.keys(links).find((id) => links[id] === group.id);
+      // Still loading (a restore just opened it): the card waits, the end of the load asks again (background.ts).
+      if (isLoading(tabs)) continue;
+      if (savedId === undefined) {
+        savedId = findSavedGroup(snapshot, saved, new Set(Object.keys(links)));
+        if (savedId === undefined) continue;
+        links[savedId] = group.id;
+      }
+      snapshots.set(savedId, snapshot);
+      void rememberTabIcons(tabs);
+    }
+
+    const changed = saved.some((group) => {
+      const snapshot = snapshots.get(group.id);
+      return snapshot !== undefined && syncedGroup(group, snapshot, now) !== undefined;
+    });
+    if (changed) {
+      try {
+        await updateItem(stashedGroupsItem, (list) =>
+          list.map((group) => {
+            const snapshot = snapshots.get(group.id);
+            return (snapshot && syncedGroup(group, snapshot, now)) || group;
+          }),
+        );
+      } catch (error) {
+        void logError('group-sync', error); // shelf full: the card keeps its last state
+      }
+    }
+    const sameLinks =
+      Object.keys(links).length === Object.keys(live).length && Object.entries(links).every(([id, groupId]) => live[id] === groupId);
+    if (!sameLinks) await updateItem(liveGroupsItem, () => links);
+  });
+}
+
 /** An ordinary, non-private window to open a restored group in: the last focused one if it fits, else any. */
 async function pickNormalWindow(): Promise<number | undefined> {
   const fits = (w: chrome.windows.Window | undefined): w is chrome.windows.Window =>
@@ -272,6 +350,35 @@ export async function syncArchiveAlarm(): Promise<void> {
   const alarm = await chrome.alarms.get(ARCHIVE_ALARM);
   if (autoArchive && !alarm) await chrome.alarms.create(ARCHIVE_ALARM, { periodInMinutes: 5 });
   if (!autoArchive && alarm) await chrome.alarms.clear(ARCHIVE_ALARM);
+}
+
+const STARTED_KEY = 'browserStartedAt';
+
+/** Note when the browser started (storage.session is emptied when it closes). */
+export const markBrowserStart = (now: number = Date.now()): Promise<void> => chrome.storage.session.set({ [STARTED_KEY]: now });
+
+/**
+ * When this browser session started. Unknown (the extension was installed or updated meanwhile): from now on,
+ * which only makes auto-archive wait longer once. 0 when storage cannot be read, as before this was kept.
+ */
+async function browserStartedAt(now: number): Promise<number> {
+  try {
+    const stored = (await chrome.storage.session.get(STARTED_KEY))[STARTED_KEY];
+    if (typeof stored === 'number') return stored;
+    await markBrowserStart(now);
+    return now;
+  } catch {
+    return 0;
+  }
+}
+
+/** Ask the page whether the user typed something there that is not saved; a page without our script says no. */
+function hasUnsavedInput(tabId: number): Promise<boolean> {
+  const message: BackgroundMessage = { type: 'has-unsaved-input' };
+  return chrome.tabs.sendMessage(tabId, message, { frameId: 0 }).then(
+    (answer) => answer === true,
+    () => false,
+  );
 }
 
 /** Close tabs of one window for auto-archive; one that cannot be closed must not keep the others open. */
@@ -298,13 +405,15 @@ export function archiveIdleTabs(now: number = Date.now()): Promise<number> {
     const settings = await loadSettings();
     if (!settings.autoArchive) return 0;
     const idleMs = settings.autoArchiveAfterHours * 3_600_000;
-    // Private tabs never reach the shared shelf, whatever the setting; a tab the browser marks as not
-    // discardable (it is busy: a call, an upload, a form) is left alone as well.
+    const started = await browserStartedAt(now);
+    // Private tabs never reach the shared shelf, whatever the setting; a tab that was marked as not to be
+    // discarded (by the user or another extension) is left alone as well.
     const pick = (tabs: chrome.tabs.Tab[]) =>
       pickIdleTabs(
         tabs.filter((tab) => !tab.incognito && tab.autoDiscardable !== false),
         now,
         idleMs,
+        started,
       );
     const candidates = pick(await chrome.tabs.query({}));
     if (candidates.length === 0) return 0;
@@ -312,12 +421,15 @@ export function archiveIdleTabs(now: number = Date.now()): Promise<number> {
     // Time passed since the query (the queue, the storage lock): look again, and keep only the tabs that
     // are still open, still unvisited and still on the same page.
     const fresh = new Map((await chrome.tabs.query({})).map((tab) => [tab.id, tab]));
-    const idle = pick(
+    const unchanged = pick(
       candidates.flatMap((tab) => {
         const current = fresh.get(tab.id);
         return current && current.lastAccessed === tab.lastAccessed && current.url === tab.url ? [current] : [];
       }),
     );
+    // The browser does not say which tabs are busy: a page with a draft or a half-filled form stays open.
+    const busy = await Promise.all(unchanged.map((tab) => hasUnsavedInput(tab.id!)));
+    const idle = unchanged.filter((_, i) => !busy[i]);
     if (idle.length === 0) return 0;
 
     try {
@@ -332,6 +444,7 @@ export function archiveIdleTabs(now: number = Date.now()): Promise<number> {
       void logError('auto-archive', error);
       return 0; // shelf full: leave the tabs open rather than lose them
     }
+    void rememberTabIcons(idle);
 
     const byWindow = new Map<number, number[]>();
     for (const tab of idle) byWindow.set(tab.windowId, [...(byWindow.get(tab.windowId) ?? []), tab.id!]);

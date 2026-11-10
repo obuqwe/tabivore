@@ -96,6 +96,10 @@ export async function runAutoBackup(options: { now?: number; force?: boolean } =
 
 // ---- actions that need a user gesture (call them from a click) ---------------------------------------------
 
+/** The folder picker exists (Chromium); Firefox has none, so the automatic backup cannot be set up there. */
+export const canPickBackupFolder = (): boolean =>
+  typeof (globalThis as { showDirectoryPicker?: unknown }).showDirectoryPicker === 'function';
+
 /** Ask for a folder, remember it, turn the backup on and make the first file. False if the user cancelled. */
 export async function chooseBackupFolder(): Promise<boolean> {
   const picker = (window as unknown as { showDirectoryPicker(options: object): Promise<FolderHandle> }).showDirectoryPicker;

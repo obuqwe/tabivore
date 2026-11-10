@@ -15,7 +15,11 @@ import type {
 } from '@/lib/messages';
 import { SLIDE_OUT_MS, armReveal, prefersReducedMotion, slideOut } from '@/lib/motion';
 import { openNoteDialog } from '@/lib/note-dialog';
+import { hasUnsavedInput } from '@/lib/unsaved-input';
 import type { Anchor } from '@/lib/place-near';
+import { copyOnPage } from '@/lib/copy-link';
+import { copyLinkKeyItem } from '@/lib/copy-link-key';
+import { isCopyLinkKey, isMac, isTextTarget } from '@/lib/platform';
 import { canScrollLeft } from '@/lib/scrollable';
 import { playStashed } from '@/lib/stash-feedback';
 import { DEFAULT_SETTINGS, loadSettings, watchSettings, type Settings } from '@/lib/storage';
@@ -170,6 +174,14 @@ export default defineContentScript({
 
     // We are the tab a swipe-close just returned to.
     chrome.runtime.onMessage.addListener((message: BackgroundMessage, _sender, sendResponse) => {
+      if (message.type === 'copy-link-here') {
+        void copyOnPage(location.href).then(sendResponse);
+        return true;
+      }
+      if (message.type === 'has-unsaved-input') {
+        sendResponse(hasUnsavedInput());
+        return;
+      }
       if (message.type === 'link-text') {
         sendResponse(lastLink?.url === message.url ? lastLink.text : '');
         return;
@@ -199,6 +211,8 @@ export default defineContentScript({
         return;
       }
       if (message.type === 'stashed') playStashed(message.label);
+      // Not rate-limited like the swipe hint: a failed stash must be said every time.
+      if (message.type === 'stash-failed' || message.type === 'link-copied') showHint(message.text);
       if (message.type === 'reveal' && !prefersReducedMotion()) armReveal();
       sendResponse(true); // lets the worker wait until we are armed before it switches tabs
     });
@@ -212,6 +226,32 @@ export default defineContentScript({
       const last = lines.at(-1);
       if (!first || !last) return undefined; // a selection inside a field has no measurable range
       return { top: first.top, bottom: last.bottom, left: Math.min(...lines.map((r) => r.left)) };
+    }
+
+    // Chromium gives Cmd+Shift+C to the DevTools element picker before the extension's command whenever the page
+    // does not keep the key for itself, so take it here first and copy while the key press lasts; the worker then
+    // says so on the page. Firefox opens its inspector whatever the page does, so it keeps the command's Alt+Shift+C.
+    // Not when the user gave the command another key, and not in a text field off macOS: web terminals and
+    // editors copy with Ctrl+Shift+C there, and must keep the key.
+    if (!import.meta.env.FIREFOX) {
+      let takeCopyKey = true;
+      void copyLinkKeyItem.getValue().then((value) => (takeCopyKey = value), () => {});
+      ctx.onInvalidated(copyLinkKeyItem.watch((value) => (takeCopyKey = value ?? true)));
+      ctx.addEventListener(
+        window,
+        'keydown',
+        (event) => {
+          if (!takeCopyKey || !isCopyLinkKey(event)) return;
+          if (!isMac() && isTextTarget(event.composedPath()[0] ?? event.target)) return;
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          if (event.repeat) return;
+          void copyOnPage(location.href).then((copied) =>
+            quietly(() => chrome.runtime.sendMessage<ContentMessage>({ type: 'copy-link', copied })),
+          );
+        },
+        { capture: true },
+      );
     }
 
     // The context menu API does not say what a link is called, so remember the last right-clicked one.

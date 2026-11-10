@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   addStashedTab,
   autoArchivedIds,
+  canStepInPart,
   insertAnnotation,
   moveBeforeInPart,
   moveTabToGroup,
@@ -56,6 +57,20 @@ describe('pinning', () => {
     expect(ids(stepInPart(list, 'q', -1))).toEqual(['q', 'p', 'a', 'b']);
     expect(stepInPart(list, 'p', 1)).not.toBe(list);
     expect(stepInPart(list, 'b', 1)).toBe(list);
+  });
+
+  it('says where a step is possible, the same way stepInPart moves', () => {
+    const list = [tab('a'), tab('p', { pinned: true }), tab('b'), tab('q', { pinned: true })];
+    // Displayed order: p, q, a, b. The first of each part cannot go up, the last cannot go down.
+    expect(canStepInPart(list, 'p', -1)).toBe(false);
+    expect(canStepInPart(list, 'p', 1)).toBe(true);
+    expect(canStepInPart(list, 'q', -1)).toBe(true);
+    expect(canStepInPart(list, 'q', 1)).toBe(false);
+    expect(canStepInPart(list, 'a', -1)).toBe(false);
+    expect(canStepInPart(list, 'a', 1)).toBe(true);
+    expect(canStepInPart(list, 'b', 1)).toBe(false);
+    expect(canStepInPart(list, 'missing', 1)).toBe(false);
+    expect(canStepInPart([tab('only')], 'only', -1)).toBe(false);
   });
 });
 
