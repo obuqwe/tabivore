@@ -1,16 +1,15 @@
 const SCROLLABLE_OVERFLOW = new Set(['auto', 'scroll', 'overlay']);
 
-/**
- * True when the document, or a scroll container under the wheel event, can still
- * scroll toward the left edge. Only valid while the event is being dispatched.
- */
-export function canScrollLeft(event: Event): boolean {
+export function canScrollInDirection(event: Event, towardRight: boolean): boolean {
   const root = document.scrollingElement;
-  if (root && root.scrollLeft > 0) return true;
-
-  for (const node of event.composedPath()) {
-    if (!(node instanceof Element) || node.scrollLeft <= 0) continue;
-    if (SCROLLABLE_OVERFLOW.has(getComputedStyle(node).overflowX)) return true;
+  for (const node of new Set([root, ...event.composedPath()])) {
+    if (!(node instanceof Element)) continue;
+    const max = node.scrollWidth - node.clientWidth;
+    if (max <= 1) continue;
+    const style = getComputedStyle(node);
+    if (node !== root && !SCROLLABLE_OVERFLOW.has(style.overflowX)) continue;
+    const fromLeft = style.direction === 'rtl' ? max + node.scrollLeft : node.scrollLeft;
+    if (towardRight ? fromLeft < max - 1 : fromLeft > 1) return true;
   }
   return false;
 }

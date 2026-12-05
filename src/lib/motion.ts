@@ -33,8 +33,12 @@ export function slideOut(): Animation {
  * and plays once the tab is on screen, so even its first painted frame is part of
  * the animation instead of flashing in full before it starts.
  */
+let cancelReveal: (() => void) | undefined;
+
 export function armReveal(): void {
+  cancelReveal?.();
   const root = document.documentElement;
+  if (!root?.style) return;
   const { opacity, transform } = root.style;
   root.style.opacity = String(REVEAL_FROM.opacity);
   root.style.transform = REVEAL_FROM.transform;
@@ -43,6 +47,7 @@ export function armReveal(): void {
   const finish = (play: boolean) => {
     if (done) return;
     done = true;
+    cancelReveal = undefined;
     document.removeEventListener('visibilitychange', onVisible);
     clearTimeout(giveUp);
     root.style.opacity = opacity;
@@ -59,6 +64,7 @@ export function armReveal(): void {
   };
   const giveUp = setTimeout(() => finish(false), REVEAL_GIVE_UP_MS); // the switch never happened
 
+  cancelReveal = () => finish(false);
   if (document.visibilityState === 'visible') finish(true);
   else document.addEventListener('visibilitychange', onVisible);
 }

@@ -10,10 +10,21 @@ export function hasUnsavedInput(doc: Document = document): boolean {
   for (const field of doc.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('input, textarea, select')) {
     if (field.disabled) continue;
     if (field instanceof HTMLSelectElement) {
-      if ([...field.options].some((option) => option.selected !== option.defaultSelected)) return true;
+      const options = [...field.options];
+      if (!field.multiple && field.size <= 1) {
+        const initial = options.filter((option) => option.defaultSelected).at(-1)
+          ?? options.find((option) => !option.disabled && !option.closest('optgroup[disabled]'));
+        if (field.selectedIndex !== (initial ? options.indexOf(initial) : -1)) return true;
+      } else if (options.some((option) => option.selected !== option.defaultSelected)) return true;
       continue;
     }
     if (field instanceof HTMLInputElement) {
+      // No usable `value` attribute (missing, or value=""): the browser shows its own default, which is not typed.
+      if ((field.type === 'color' || field.type === 'range') && field.defaultValue === '') {
+        const pristine = field.cloneNode(false) as HTMLInputElement;
+        pristine.value = '';
+        if (pristine.value === field.value) continue;
+      }
       if (NOT_TYPED.has(field.type)) continue;
       if (field.type === 'checkbox' || field.type === 'radio') {
         if (field.checked !== field.defaultChecked) return true;

@@ -17,16 +17,20 @@ export const isMac = (): boolean => /mac|iphone|ipad/i.test(platformName());
 export const undoKeyShortcut = (mac = isMac()): string => (mac ? 'Meta+Z' : 'Control+Z');
 
 /** True for Cmd+Z (macOS) or Ctrl+Z (elsewhere), without Shift or Alt. */
+function shortcutLetter(event: Pick<KeyboardEvent, 'key' | 'code'>, letter: string): boolean {
+  return /^[a-z]$/i.test(event.key) ? event.key.toLowerCase() === letter : event.code === `Key${letter.toUpperCase()}`;
+}
+
 export function isUndoKey(event: Pick<KeyboardEvent, 'key' | 'code' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey' | 'repeat'>, mac = isMac()): boolean {
   if (event.shiftKey || event.altKey || event.repeat) return false;
-  if (event.code !== 'KeyZ' && event.key.toLowerCase() !== 'z') return false;
+  if (!shortcutLetter(event, 'z')) return false;
   return mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
 }
 
 /** True for Cmd+Shift+C (macOS) or Ctrl+Shift+C (elsewhere): "copy the link", which Chromium also gives DevTools. */
 export function isCopyLinkKey(event: Pick<KeyboardEvent, 'key' | 'code' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey'>, mac = isMac()): boolean {
   if (!event.shiftKey || event.altKey) return false;
-  if (event.code !== 'KeyC' && event.key.toLowerCase() !== 'c') return false;
+  if (!shortcutLetter(event, 'c')) return false;
   return mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
 }
 
@@ -37,5 +41,5 @@ export const copyLinkKeyLabel = (mac = isMac()): string => (mac ? '⇧⌘C' : 'C
 export function isTextTarget(target: EventTarget | null): boolean {
   const el = target as Element | null;
   if (!el || typeof el.closest !== 'function') return false;
-  return el.closest('input:not([type=checkbox]):not([type=radio]):not([type=button]), textarea, select, [contenteditable=""], [contenteditable="true"]') !== null;
+  return !!(el as HTMLElement).isContentEditable || el.closest('input:not([type=checkbox]):not([type=radio]):not([type=button]), textarea, select') !== null;
 }

@@ -3,7 +3,7 @@ import { STASHED_MS, prefersReducedMotion } from './motion';
 const GREEN = '#34a853';
 
 const CSS = `
-  :host { all: initial; position: fixed; inset: 0; z-index: 2147483647; pointer-events: none; }
+  :host { all: initial !important; position: fixed !important; inset: 0 !important; z-index: 2147483647 !important; pointer-events: none !important; }
   .glow { position: absolute; inset: 0; opacity: 0;
     box-shadow: inset 0 0 0 3px ${GREEN}, inset 0 0 70px rgba(52, 168, 83, 0.5); }
   .badge { position: absolute; left: 50%; top: 50%; width: 72px; height: 72px; margin: -36px 0 0 -36px;
@@ -22,6 +22,7 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
  * the change is announced. The DOM is built node by node: pages that enforce Trusted Types forbid innerHTML.
  */
 export function playStashed(label?: string): void {
+  if (document.visibilityState === 'hidden' || !(document.documentElement instanceof HTMLElement)) return;
   const host = document.createElement('div');
   const root = host.attachShadow({ mode: 'closed' });
   const style = document.createElement('style');

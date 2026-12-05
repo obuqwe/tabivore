@@ -54,8 +54,13 @@ export interface NoteDialogOptions {
 let current: (() => void) | undefined;
 
 /** Small card in the page's top-right corner: the selected quote plus a note to stash with it. */
-export function openNoteDialog({ quote, anchor, texts, colorScheme, onsave }: NoteDialogOptions): void {
+export function closeNoteDialog(): void {
   current?.();
+}
+
+export function openNoteDialog({ quote, anchor, texts, colorScheme, onsave }: NoteDialogOptions): void {
+  closeNoteDialog();
+  if (!(document.documentElement instanceof HTMLElement)) return;
   // Where the keyboard was, to give it back when the card goes away.
   const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
@@ -111,7 +116,10 @@ export function openNoteDialog({ quote, anchor, texts, colorScheme, onsave }: No
   place(host, width, anchor);
   note.focus({ preventScroll: true });
 
+  let closed = false;
   const close = () => {
+    if (closed) return;
+    closed = true;
     const hadFocus = document.activeElement === host;
     host.remove();
     if (current === close) current = undefined;
@@ -121,8 +129,10 @@ export function openNoteDialog({ quote, anchor, texts, colorScheme, onsave }: No
   current = close;
 
   async function submit() {
+    if (closed || save.disabled) return;
     save.disabled = true;
-    const problem = await onsave(note.value);
+    const problem = await onsave(note.value).catch(() => texts.failed);
+    if (closed) return;
     if (problem) {
       error.textContent = problem;
       error.hidden = false;
@@ -161,7 +171,10 @@ export function openNoteDialog({ quote, anchor, texts, colorScheme, onsave }: No
       }
       close();
     }
-    if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) void submit();
+    if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+      event.preventDefault();
+      if (!event.repeat) void submit();
+    }
     // aria-modal: keep Tab inside the card instead of letting it wander into the page behind.
     if (event.key === 'Tab') {
       const order: HTMLElement[] = [note, cancel, save].filter((el) => !el.disabled);

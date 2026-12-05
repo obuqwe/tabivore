@@ -67,3 +67,14 @@ describe('report', () => {
     expect(report).not.toContain('mailto');
   });
 });
+
+it('keeps script locations in Firefox stack frames and removes the installation UUID', () => {
+  expect(scrub('save@moz-extension://ffe29130-2176-4086-832f-02cdf66e1aec/chunks/save.js:12:8')).toBe('save@ext:/chunks/save.js:12:8');
+});
+
+it('keeps nested and async-generator Firefox frames', () => {
+  const uuid = 'ffe29130-2176-4086-832f-02cdf66e1aec';
+  expect(scrub(`main/closeTab@moz-extension://${uuid}/content-scripts/swipe.js:75:12`)).toBe('main/closeTab@ext:/content-scripts/swipe.js:75:12');
+  expect(scrub(`async*run@moz-extension://${uuid}/background.js:3:1`)).toBe('async*run@ext:/background.js:3:1');
+  expect(scrub('main/closeTab@https://secret.example/a.js:1:1')).not.toContain('secret');
+});

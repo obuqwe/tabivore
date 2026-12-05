@@ -97,7 +97,7 @@ describe('SwipeDetector', () => {
     const d = new SwipeDetector(cfg);
     run(d, 6, 0, { dx: -10 });
     const next = d.feed(sample({ t: 1000, dx: -10 }));
-    expect(next.phase).toBe('idle');
+    expect(next.phase).toBe('cancelled');
     const follow = run(d, 2, 1016, { dx: -10 });
     expect(follow.at(-1)!.progress).toBeLessThan(0.5);
   });
@@ -108,4 +108,10 @@ describe('SwipeDetector', () => {
     const out = run(d, 10, 0, { dx: -10 });
     expect(out.some((u) => u.phase === 'triggered')).toBe(true);
   });
+});
+
+it.each([{ dx: -2 }, { dy: 20 }])('cancels the visible drop on a sample 160 ms later', (delta) => {
+  const detector = new SwipeDetector(cfg);
+  expect(detector.feed(sample({ t: 10, dx: -40 })).phase).toBe('tracking');
+  expect(detector.feed(sample({ t: 170, ...delta }))).toEqual({ phase: 'cancelled', progress: 0 });
 });

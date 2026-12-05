@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isTextTarget, isUndoKey, undoKeyShortcut } from '../src/lib/platform';
+import { isCopyLinkKey, isTextTarget, isUndoKey, undoKeyShortcut } from '../src/lib/platform';
 
 const key = (over: Partial<Parameters<typeof isUndoKey>[0]>) => ({ key: 'z', code: 'KeyZ', ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, repeat: false, ...over });
 
@@ -30,4 +30,11 @@ describe('undo shortcut', () => {
     expect(isTextTarget(null)).toBe(false);
     expect(isTextTarget({} as EventTarget)).toBe(false);
   });
+});
+
+it('uses Latin layout letters even when their physical positions differ', () => {
+  for (const letter of ['w', 'y']) expect(isUndoKey(key({ key: letter, ctrlKey: true }), false)).toBe(false);
+  expect(isCopyLinkKey(key({ code: 'KeyC', key: 'J', shiftKey: true, metaKey: true }), true)).toBe(false);
+  expect(isCopyLinkKey(key({ code: 'KeyC', key: 'С', shiftKey: true, metaKey: true }), true)).toBe(true);
+  expect(isTextTarget({ closest: () => null, isContentEditable: true } as unknown as Element)).toBe(true);
 });

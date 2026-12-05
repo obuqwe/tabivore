@@ -49,6 +49,7 @@ export class SwipeIndicator {
 
   update(progress: number): void {
     this.stopSnapBack();
+    if (!(document.documentElement instanceof HTMLElement)) return;
     const root = this.ensure();
     root.classList.add('visible');
     root.classList.remove('done', 'pop');
@@ -57,6 +58,7 @@ export class SwipeIndicator {
 
   complete(): void {
     this.stopSnapBack();
+    if (!(document.documentElement instanceof HTMLElement)) return;
     const root = this.ensure();
     root.classList.add('visible', 'done');
     this.render(1);
@@ -83,6 +85,19 @@ export class SwipeIndicator {
     this.snapFrame = requestAnimationFrame(step);
   }
 
+  destroy(): void {
+    this.stopSnapBack();
+    this.host?.remove();
+    this.host = undefined;
+    this.root = undefined;
+    this.goo = undefined;
+    this.head = undefined;
+    this.anchor = undefined;
+    this.face = undefined;
+    this.ring = undefined;
+    this.progress = 0;
+  }
+
   private vanish(): void {
     this.root?.classList.remove('visible');
     this.progress = 0;
@@ -94,7 +109,7 @@ export class SwipeIndicator {
 
   private render(progress: number): void {
     this.progress = progress;
-    const fancy = !prefersReducedMotion();
+    const fancy = !prefersReducedMotion() && !document.querySelector('base[href]');
     const g: DropGeometry = dropGeometry(progress, fancy);
 
     this.head!.setAttribute('cx', String(g.headX));

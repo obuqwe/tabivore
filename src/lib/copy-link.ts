@@ -12,6 +12,7 @@ export async function copyOnPage(text: string): Promise<boolean> {
     );
     if (written) return true;
   }
+  if (!(document.documentElement instanceof HTMLElement)) return false;
   const field = document.createElement('textarea');
   field.value = text;
   field.style.cssText = 'position:fixed;top:0;left:0;opacity:0;pointer-events:none';

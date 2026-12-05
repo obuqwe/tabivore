@@ -60,7 +60,9 @@ export class SwipeDetector {
 
   /** Feed one wheel sample. A gap longer than `gapMs` starts a new gesture. */
   feed(sample: WheelSample): GestureUpdate {
-    if (this.mode !== 'fresh' && sample.t - this.lastT > this.config.gapMs) {
+    const expired = sample.t - this.lastT > this.config.gapMs;
+    const idle = expired && this.mode === 'tracking' ? { phase: 'cancelled' as const, progress: 0 } : IDLE;
+    if (expired) {
       this.reset();
     }
     this.lastT = sample.t;
@@ -68,14 +70,14 @@ export class SwipeDetector {
     if (this.mode === 'fresh') {
       this.mode = sample.canScrollLeft ? 'ignored' : 'deciding';
     }
-    if (this.mode === 'ignored' || this.mode === 'done') return IDLE;
+    if (this.mode === 'ignored' || this.mode === 'done') return idle;
 
     // Once something could scroll left, or the page ate the event, the whole
     // gesture is not ours: scroll latching would keep feeding that element.
     if (sample.canScrollLeft || sample.consumed) {
       const wasTracking = this.mode === 'tracking';
       this.mode = 'ignored';
-      return wasTracking ? { phase: 'cancelled', progress: 0 } : IDLE;
+      return wasTracking ? { phase: 'cancelled', progress: 0 } : idle;
     }
 
     this.acc = Math.max(0, this.acc - sample.dx);
@@ -83,11 +85,11 @@ export class SwipeDetector {
     if (this.mode === 'deciding') {
       this.sumX += Math.abs(sample.dx);
       this.sumY += Math.abs(sample.dy);
-      if (this.sumX + this.sumY < this.config.axisLockPx) return IDLE;
+      if (this.sumX + this.sumY < this.config.axisLockPx) return idle;
       const horizontal = this.sumX > this.sumY * this.config.axisRatio;
       if (!horizontal || this.acc <= 0) {
         this.mode = 'ignored';
-        return IDLE;
+        return idle;
       }
       this.mode = 'tracking';
     }

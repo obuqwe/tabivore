@@ -14,13 +14,13 @@ import type {
   SwipeCloseResponse,
 } from '@/lib/messages';
 import { SLIDE_OUT_MS, armReveal, prefersReducedMotion, slideOut } from '@/lib/motion';
-import { openNoteDialog } from '@/lib/note-dialog';
+import { closeNoteDialog, openNoteDialog } from '@/lib/note-dialog';
 import { hasUnsavedInput } from '@/lib/unsaved-input';
 import type { Anchor } from '@/lib/place-near';
 import { copyOnPage } from '@/lib/copy-link';
 import { copyLinkKeyItem } from '@/lib/copy-link-key';
 import { isCopyLinkKey, isMac, isTextTarget } from '@/lib/platform';
-import { canScrollLeft } from '@/lib/scrollable';
+import { canScrollInDirection } from '@/lib/scrollable';
 import { playStashed } from '@/lib/stash-feedback';
 import { DEFAULT_SETTINGS, loadSettings, watchSettings, type Settings } from '@/lib/storage';
 
@@ -64,7 +64,7 @@ export default defineContentScript({
       // Early ask for the first gesture; also when the swipe is switched on later.
       if (!idleHere(next) && closable.closable === undefined) void closable.refresh();
     }
-    void loadSettings().then(applySettings);
+    void loadSettings().then(applySettings).catch(() => {});
     ctx.onInvalidated(watchSettings(applySettings));
 
     async function closeTab() {
@@ -95,8 +95,11 @@ export default defineContentScript({
         case 'triggered':
           trace('triggered');
           peak = 0;
-          indicator.complete();
-          void closeTab();
+          try {
+            indicator.complete();
+          } finally {
+            void closeTab();
+          }
           break;
         case 'cancelled':
           trace('cancelled', `${Math.round(peak * 100)}%`);
@@ -159,10 +162,11 @@ export default defineContentScript({
       }
 
       // Both must be read while the event is dispatching; defaultPrevented only after the page had its say.
-      const scrollable = canScrollLeft(event);
+      const scrollable = canScrollInDirection(event, settings.invertDirection);
       const t = event.timeStamp;
       const target = active;
       setTimeout(() => {
+        if (ctx.isInvalid) return;
         const update = target.feed({ dx, dy, t, canScrollLeft: scrollable, consumed: event.defaultPrevented });
         if (target === detector) apply(update);
         else applyHint(update);
@@ -173,9 +177,10 @@ export default defineContentScript({
     ctx.addEventListener(window, 'wheel', onWheel, { passive: true });
 
     // We are the tab a swipe-close just returned to.
-    chrome.runtime.onMessage.addListener((message: BackgroundMessage, _sender, sendResponse) => {
+    const onMessage = (message: BackgroundMessage, _sender: chrome.runtime.MessageSender, sendResponse: (value: unknown) => void) => {
+      if (ctx.isInvalid) return;
       if (message.type === 'copy-link-here') {
-        void copyOnPage(location.href).then(sendResponse);
+        void copyOnPage(location.href).then(sendResponse, () => sendResponse(false));
         return true;
       }
       if (message.type === 'has-unsaved-input') {
@@ -187,6 +192,10 @@ export default defineContentScript({
         return;
       }
       if (message.type === 'compose-note') {
+        if (!(document.documentElement instanceof HTMLElement)) {
+          sendResponse(false);
+          return;
+        }
         // The live selection keeps line breaks the menu's copy loses.
         const quote = window.getSelection()?.toString().trim() || message.quote;
         openNoteDialog({
@@ -215,6 +224,14 @@ export default defineContentScript({
       if (message.type === 'stash-failed' || message.type === 'link-copied') showHint(message.text);
       if (message.type === 'reveal' && !prefersReducedMotion()) armReveal();
       sendResponse(true); // lets the worker wait until we are armed before it switches tabs
+    };
+    chrome.runtime.onMessage.addListener(onMessage);
+    ctx.onInvalidated(() => {
+      clearTimeout(endTimer);
+      indicator.destroy();
+      closeNoteDialog();
+      // The extension may be reloaded already: its runtime API can be gone or throw by now.
+      quietly(() => chrome.runtime.onMessage?.removeListener(onMessage));
     });
 
     /** Where the current selection is on screen, or undefined when there is none to measure. */
@@ -241,12 +258,13 @@ export default defineContentScript({
         window,
         'keydown',
         (event) => {
+          if (ctx.isInvalid || !event.isTrusted) return;
           if (!takeCopyKey || !isCopyLinkKey(event)) return;
           if (!isMac() && isTextTarget(event.composedPath()[0] ?? event.target)) return;
           event.preventDefault();
           event.stopImmediatePropagation();
           if (event.repeat) return;
-          void copyOnPage(location.href).then((copied) =>
+          void copyOnPage(location.href).catch(() => false).then((copied) =>
             quietly(() => chrome.runtime.sendMessage<ContentMessage>({ type: 'copy-link', copied })),
           );
         },
@@ -260,6 +278,7 @@ export default defineContentScript({
       window,
       'contextmenu',
       (event) => {
+        if (ctx.isInvalid) return;
         const anchor = event.composedPath().find((node): node is HTMLAnchorElement => node instanceof HTMLAnchorElement);
         const text = anchor?.innerText || anchor?.title || anchor?.getAttribute('aria-label') || '';
         lastLink = anchor ? { url: anchor.href, text: text.trim() } : undefined;

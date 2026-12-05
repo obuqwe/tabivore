@@ -10,7 +10,9 @@ const API_NAME = /^(?:chrome|browser|window|document|navigator|self|globalThis|c
 const DOMAIN = /^(?:[a-z0-9-]+\.)+[a-z]{2,}(?::\d+)?(?:[/?#].*)?$/i;
 
 function scrubToken(token: string): string {
-  if (token.startsWith('ext:/')) return token;
+  // A Firefox frame "name@ext:/file.js:1:2"; SpiderMonkey names nested and async functions "outer/inner", "async*run".
+  // No ":" before the "@", so "scheme://..." can never pass for a frame.
+  if (token.startsWith('ext:/') || /^[\w.$<>/*]*@ext:\//.test(token)) return token;
   // "a.com,b.com": parts of a list, unless the token is one address that has a comma in it (data:text/plain,hi)
   if (/[,;]./.test(token) && !/^[a-z][a-z0-9+.-]*:/i.test(token)) return token.replace(/[^,;]+/g, scrubToken);
   // an address inside the token: "reading=https://host/x", "at https://host"
@@ -50,7 +52,7 @@ export function scrub(text: string): string {
 }
 
 const scrubLine = (line: string): string =>
-  line.replace(/chrome-extension:\/\/[a-p]{32}\//g, 'ext:/').replace(/[^\s()'"<>[\]{}]+/g, scrubToken);
+  line.replace(/(?:chrome-extension:\/\/[a-p]{32}|moz-extension:\/\/[a-z0-9-]+)\//gi, 'ext:/').replace(/[^\s()'"<>[\]{}]+/g, scrubToken);
 
 /** What to keep of a thrown value: no object contents, only a short scrubbed message and stack. */
 export function describeError(error: unknown): { message: string; stack?: string } {
