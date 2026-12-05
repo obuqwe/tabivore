@@ -25,6 +25,9 @@ export const stashedGroupsItem = storage.defineItem<StashedGroup[]>('local:stash
   },
 });
 
+/** Replacing a backup detaches its cards until explicitly opened, or until a new browser session. */
+export const detachedGroupsItem = storage.defineItem<string[]>('session:detachedGroups', { fallback: [] });
+
 /** Hosts the user does not want suggested as permanent sites. */
 export const dismissedSuggestionsItem = storage.defineItem<string[]>('local:dismissedSuggestions', { fallback: [], version: 1 });
 
@@ -34,7 +37,7 @@ export const bookmarkOpenItem = storage.defineItem<string[]>('local:bookmarkOpen
 /** stashed group id -> id of the live Chrome tab group it was restored into (cleared on browser restart). */
 export const liveGroupsItem = storage.defineItem<Record<string, number>>('session:liveGroups', { fallback: {} });
 
-const sizeOf = (value: unknown): number => new Blob([JSON.stringify(value)]).size;
+export const sizeOf = (value: unknown): number => new Blob([JSON.stringify(value)]).size;
 
 /**
  * Refuse a write that would push stored data past the soft limit (unless the user lifted it).
@@ -43,8 +46,12 @@ const sizeOf = (value: unknown): number => new Blob([JSON.stringify(value)]).siz
 async function assertRoom(item: WxtStorageItem<unknown, Record<string, unknown>>, current: unknown, next: unknown) {
   if (!item.key.startsWith('local:')) return;
   const growth = sizeOf(next) - sizeOf(current);
-  if (growth <= 0 || (await loadSettings()).liftStorageLimit) return;
-  if ((await localBytesInUse()) + growth > STORAGE_SOFT_LIMIT) {
+  await assertGrowth(growth);
+}
+
+export async function assertGrowth(growth: number, lifted?: boolean): Promise<void> {
+  if (growth <= 0 || (lifted ?? (await loadSettings()).liftStorageLimit)) return;
+  if ((await localBytesInUse(true)) + growth > STORAGE_SOFT_LIMIT) {
     throw new Error('storage quota exceeded');
   }
 }
@@ -56,12 +63,13 @@ async function assertRoom(item: WxtStorageItem<unknown, Record<string, unknown>>
  */
 export function updateItem<T>(
   item: WxtStorageItem<T, Record<string, unknown>>,
-  fn: (value: T) => T,
+  fn: (value: T) => T | Promise<T>,
   options: { skipRoomCheck?: boolean } = {},
 ): Promise<void> {
   return withLock(item.key, async () => {
     const current = await item.getValue();
-    const next = fn(current);
+    const next = await fn(current);
+    if (next === current) return; // the step decided to keep the value as it is: nothing to write
     if (!options.skipRoomCheck) await assertRoom(item, current, next);
     await item.setValue(next);
   });
@@ -91,10 +99,7 @@ export function updateShelf<R>(plan: (tabs: StashedTab[], groups: StashedGroup[]
         const next = change.tabs;
         writes.push({
           name: 'tabs',
-          run: async () => {
-            await assertRoom(stashedTabsItem, tabs, next);
-            await stashedTabsItem.setValue(next);
-          },
+          run: () => stashedTabsItem.setValue(next),
           undo: () => stashedTabsItem.setValue(tabs),
         });
       }
@@ -102,13 +107,13 @@ export function updateShelf<R>(plan: (tabs: StashedTab[], groups: StashedGroup[]
         const next = change.groups;
         writes.push({
           name: 'groups',
-          run: async () => {
-            await assertRoom(stashedGroupsItem, groups, next);
-            await stashedGroupsItem.setValue(next);
-          },
+          run: () => stashedGroupsItem.setValue(next),
           undo: () => stashedGroupsItem.setValue(groups),
         });
       }
+      const growth = (change.tabs ? sizeOf(change.tabs) - sizeOf(tabs) : 0)
+        + (change.groups ? sizeOf(change.groups) - sizeOf(groups) : 0);
+      await assertGrowth(growth);
       const first = change.first ?? 'groups';
       writes.sort((a, b) => (a.name === first ? -1 : 0) - (b.name === first ? -1 : 0));
       const done: typeof writes = [];

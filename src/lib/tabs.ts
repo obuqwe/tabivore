@@ -1,6 +1,7 @@
 import type { BackgroundMessage } from './messages';
 import {
   type TabState,
+  ORPHAN,
   addOpener,
   detachFromWindow,
   emptyState,
@@ -23,10 +24,10 @@ async function load(): Promise<TabState> {
   return (stored[KEY] as TabState | undefined) ?? emptyState();
 }
 
-function mutate(fn: (state: TabState) => void): Promise<void> {
+function mutate(fn: (state: TabState) => void | Promise<void>): Promise<void> {
   const run = queue.then(async () => {
     const state = await load();
-    fn(state);
+    await fn(state);
     await chrome.storage.session.set({ [KEY]: state });
   });
   queue = run.catch(() => {});
@@ -57,12 +58,19 @@ export function onTabDetached(tabId: number, info: chrome.tabs.OnDetachedInfo): 
 
 /** Catch up on tabs the worker missed while asleep (never overrides what is already known). */
 export async function syncFromTabs(): Promise<void> {
-  const tabs = await chrome.tabs.query({});
-  await mutate((s) => {
+  await mutate(async (s) => {
+    const tabs = await chrome.tabs.query({});
+    const live = new Map(tabs.map((tab) => [tab.id, tab.windowId]));
+    for (const id of [...Object.keys(s.openers).map(Number), ...Object.values(s.openers)]) {
+      if (id >= 0 && !live.has(id)) removeTab(s, id);
+    }
+    for (const [window, ids] of Object.entries(s.mru)) {
+      for (const id of ids) if (live.get(id) !== Number(window)) detachFromWindow(s, Number(window), id);
+    }
     for (const tab of tabs) {
       if (tab.id === undefined) continue;
       if (tab.openerTabId !== undefined && !isLinkOpened(s, tab.id)) {
-        addOpener(s, tab.id, tab.openerTabId);
+        addOpener(s, tab.id, live.has(tab.openerTabId) ? tab.openerTabId : ORPHAN);
       }
       if (tab.active && !(s.mru[tab.windowId] ?? []).includes(tab.id)) {
         touch(s, tab.windowId, tab.id);
@@ -88,7 +96,7 @@ async function getTab(tabId: number | undefined): Promise<chrome.tabs.Tab | unde
 /** Parent if it is still open, else the most recently used tab of the window, else a neighbour. */
 async function pickTarget(state: TabState, tab: chrome.tabs.Tab): Promise<chrome.tabs.Tab | undefined> {
   const parent = await getTab(parentOf(state, tab.id!));
-  if (parent) return parent;
+  if (parent && parent.id !== tab.id) return parent;
 
   for (const id of mruCandidates(state, tab.windowId, tab.id!)) {
     const candidate = await getTab(id);
@@ -120,9 +128,11 @@ export async function finishClose({ tab, target }: ClosePlan): Promise<void> {
   // Pages we cannot script (chrome://, store) have no listener; that is fine.
   const message: BackgroundMessage = { type: 'reveal' };
   await chrome.tabs.sendMessage(target.id!, message, { frameId: 0 }).catch(() => {});
-  await chrome.tabs.update(target.id!, { active: true });
-  if (target.windowId !== tab.windowId) {
-    await chrome.windows.update(target.windowId, { focused: true });
+  try {
+    await chrome.tabs.update(target.id!, { active: true });
+    if (target.windowId !== tab.windowId) await chrome.windows.update(target.windowId, { focused: true });
+  } catch {
+    if (!(await chrome.tabs.query({ windowId: tab.windowId })).some((other) => other.id !== tab.id)) return;
   }
   await chrome.tabs.remove(tab.id!);
 }

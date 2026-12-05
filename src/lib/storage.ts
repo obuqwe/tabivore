@@ -33,6 +33,8 @@ export interface Settings {
   syncGroups: boolean;
   /** A click on the toolbar icon puts the current tab on the shelf; off, it opens these settings. */
   stashOnIconClick: boolean;
+  /** Our page opens in every new tab; off, the browser's own new tab page does (an empty page in Firefox). */
+  showShelfOnNewTab: boolean;
   /** How much of each entry on the shelf is shown: one line, the usual lines, or with quotes and notes. */
   shelfDensity: ShelfDensity;
   /** Which blocks the new tab page shows and in which column or row above the columns. */
@@ -60,11 +62,12 @@ export const DEFAULT_SETTINGS: Settings = {
   closeAfterStash: false,
   syncGroups: true,
   stashOnIconClick: true,
+  showShelfOnNewTab: true,
   shelfDensity: 'standard',
   layout: DEFAULT_LAYOUT,
 };
 
-const settingsItem = storage.defineItem<Partial<Settings>>('local:settings', {
+export const settingsItem = storage.defineItem<Partial<Settings>>('local:settings', {
   fallback: {},
   version: 1,
 });

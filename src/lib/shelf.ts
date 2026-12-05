@@ -246,7 +246,7 @@ export function addStashedTab(list: StashedTab[], tab: StashedTab): StashedTab[]
   // auto entry ("clear auto-archive" would take its notes). The user's own stash of an auto entry claims it.
   const { source: _source, ...withoutSource } = rest;
   const source = tab.source === 'auto' && (!previous || previous.source === 'auto') ? ({ source: 'auto' } as const) : {};
-  const merged: StashedTab = { ...withoutSource, ...source, ...(annotations.length ? { annotations } : {}), ...(pinned ? { pinned: true } : {}) };
+  const merged: StashedTab = { ...withoutSource, id: previous?.id ?? tab.id, ...source, ...(annotations.length ? { annotations } : {}), ...(pinned ? { pinned: true } : {}) };
   return [merged, ...list.filter((t) => t.url !== tab.url)];
 }
 
@@ -391,7 +391,15 @@ export function countBookmarks(node: TreeNode): number {
 }
 
 /** Tabs that can be saved by URL; chrome://, extension and blank pages cannot. */
-export const isStashableUrl = (url: string | undefined): url is string => !!url && /^(https?|file|ftp):\/\//i.test(url);
+export const isStashableUrl = (url: string | undefined): url is string => {
+  if (!url || /[\x00-\x1f\x7f]/.test(url) || !/^(?:https?|file|ftp):\/\//i.test(url)) return false;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'file:' || !!parsed.hostname;
+  } catch {
+    return false;
+  }
+};
 
 export interface TopSite {
   url: string;
@@ -945,7 +953,7 @@ export function undoMoveToGroup(
       if (g.id !== groupId) return g;
       const index = g.tabs[at]?.url === url ? at : g.tabs.map((x) => x.url).lastIndexOf(url);
       return removeGroupTab(g, index);
-    }),
+    }).filter((g) => g.id !== groupId || g.tabs.length > 0),
     applied: true,
   };
 }
@@ -1088,7 +1096,7 @@ export function undoMoveBetweenGroupsChecked(
   const source = groups.find((g) => g.id === fromId);
   if (moved.removedGroup ? !!source : !source || source.tabs.some((x) => x.url === url)) return { groups, applied: false };
 
-  const without = groups.map((g) => (g.id === toId ? removeGroupTab(g, at) : g));
+  const without = groups.map((g) => (g.id === toId ? removeGroupTab(g, at) : g)).filter((g) => g.id !== toId || g.tabs.length > 0);
   if (moved.removedGroup) return { groups: restoreRemoved(without, [moved.removedGroup]), applied: true };
   return {
     groups: without.map((g) => {

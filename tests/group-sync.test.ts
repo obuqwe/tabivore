@@ -5,6 +5,7 @@ import { findSavedGroup, snapshotGroup, syncedGroup } from '../src/lib/group-syn
 const db = vi.hoisted(() => ({
   groups: [] as unknown[],
   live: {} as Record<string, number>,
+  detached: [] as string[],
   syncGroups: true,
 }));
 
@@ -14,6 +15,7 @@ vi.mock('../src/lib/shelf-storage', () => {
     stashedTabsItem: { key: 'tabs', getValue: async () => [] },
     stashedGroupsItem: item('groups'),
     liveGroupsItem: item('live'),
+    detachedGroupsItem: { getValue: async () => db.detached },
     updateItem: async (it: { key: 'groups' | 'live' }, fn: (v: unknown) => unknown) => {
       (db as Record<string, unknown>)[it.key] = fn(db[it.key]);
     },
@@ -108,6 +110,7 @@ describe('syncLiveGroups', () => {
     db.groups = [work];
     db.live = { g1: 7 };
     db.syncGroups = true;
+    db.detached = [];
     groups = [{ id: 7, title: 'Work', color: 'blue', windowId: 1 }];
     tabsByGroup = { 7: [...work.tabs] };
     (globalThis as unknown as { chrome: unknown }).chrome = {
@@ -142,6 +145,15 @@ describe('syncLiveGroups', () => {
     await syncLiveGroups(9);
     expect(db.groups[0]).toBe(work);
     expect(db.live).toEqual({});
+  });
+
+  it('does not reattach imported cards by their name and overlapping URLs', async () => {
+    db.live = {};
+    db.detached = ['g1'];
+    tabsByGroup[7]!.push({ url: 'https://other.example/', title: 'other' });
+    await syncLiveGroups(9);
+    expect(db.live).toEqual({});
+    expect(db.groups[0]).toBe(work);
   });
 
   it('ties a group again after a restart gave it a new id', async () => {

@@ -15,13 +15,14 @@ vi.mock('../src/lib/shelf-storage', () => {
     stashedTabsItem: { key: 'tabs', getValue: async () => [] },
     stashedGroupsItem: item('groups'),
     liveGroupsItem: item('live'),
+    detachedGroupsItem: { key: 'detached', getValue: async () => [] },
     updateItem: async (it: { key: 'groups' | 'live' | 'tabs' }, fn: (v: unknown) => unknown) => {
       if (it.key === 'tabs') return;
       (db as Record<string, unknown>)[it.key] = fn(db[it.key]);
     },
   };
 });
-vi.mock('../src/lib/storage', () => ({ loadSettings: async () => ({ closeAfterStash: false }) }));
+vi.mock('../src/lib/storage', () => ({ loadSettings: async () => ({ closeAfterStash: false, syncGroups: true }) }));
 vi.mock('../src/lib/locale-prefs', () => ({ ensureLocale: async () => {} }));
 vi.mock('../src/lib/action', () => ({ syncActionTitle: async () => {} }));
 vi.mock('../src/lib/error-log', () => ({ logError: async () => {} }));
@@ -29,7 +30,7 @@ vi.mock('../src/lib/error-log', () => ({ logError: async () => {} }));
 vi.mock('../src/lib/site-icons', () => ({ rememberTabIcons: async () => {} }));
 vi.mock('../src/lib/motion', () => ({ closeDelayAfterStash: () => 0 }));
 
-import { restoreGroup, stashGroup } from '../src/lib/stash';
+import { restoreGroup, stashGroup, syncLiveGroups } from '../src/lib/stash';
 
 const saved: StashedGroup = {
   id: 'g1',
@@ -177,4 +178,62 @@ describe('stashGroup of a live group', () => {
     expect(c.tabs.remove).toHaveBeenCalledWith([1]);
     expect(db.live).toEqual({ g1: 55 });
   });
+
+  it('stays saved and keeps the live link when a tab of the group refuses to close', async () => {
+    c.tabs.query.mockImplementation(async (q: { groupId?: number; windowId?: number }) =>
+      q.groupId === 55 ? [tab(1, 'https://a.example/'), tab(2, 'https://b.example/')] : [{ id: 1 }, { id: 2 }, { id: 3 }],
+    );
+    c.tabs.remove.mockImplementation(async (ids: number | number[]) => {
+      if (Array.isArray(ids) || ids === 2) throw new Error('Tabs cannot be edited right now');
+    });
+    Object.assign(c.tabs, { get: vi.fn(async (id: number) => ({ id })) });
+    expect(await stashGroup(55, true)).toEqual({ ok: true });
+    expect(c.tabs.remove).toHaveBeenCalledWith(1);
+    expect((db.groups as StashedGroup[])[0]?.tabs).toHaveLength(2);
+    expect(db.live).toEqual({ g1: 55 });
+  });
+
+  it('stays saved when the window closes before the replacement tab opens', async () => {
+    c.tabs.query.mockImplementation(async (q: { groupId?: number; windowId?: number }) =>
+      q.groupId === 55 ? [tab(1, 'https://a.example/')] : [{ id: 1 }],
+    );
+    c.tabs.create.mockRejectedValue(new Error('No window with id: 1.'));
+    expect(await stashGroup(55, true)).toEqual({ ok: true });
+    expect(c.tabs.remove).not.toHaveBeenCalled();
+    expect(db.live).toEqual({ g1: 55 });
+  });
+});
+
+it('stashes a loading group member by its pending URL', async () => {
+  c.tabGroups.get.mockResolvedValue({ id: 55, windowId: 1 });
+  c.tabs.query.mockResolvedValue([{ id: 6, url: '', pendingUrl: 'https://pending.test/' }]);
+  expect((await stashGroup(55, false)).ok).toBe(true);
+  expect((db.groups[0] as StashedGroup).tabs[0]?.url).toBe('https://pending.test/');
+});
+
+it('recreates a live group that closes during focus', async () => {
+  db.live = { g1: 7 };
+  c.tabs.query.mockResolvedValue([{ id: 40, windowId: 4 }]);
+  c.tabGroups.update.mockRejectedValueOnce(new Error('closed'));
+  expect((await restoreGroup('g1')).ok).toBe(true);
+  expect(c.windows.update).toHaveBeenCalledWith(1, { focused: true });
+  expect(db.live).toEqual({ g1: 55 });
+});
+
+it('preserves links when the group inventory fails', async () => {
+  db.live = { g1: 7 };
+  Object.assign(c.tabGroups, { query: vi.fn().mockRejectedValue(new Error('unavailable')) });
+  await syncLiveGroups();
+  expect(db.live).toEqual({ g1: 7 });
+});
+
+it('restores web tabs from a mixed file group on Firefox', async () => {
+  vi.stubEnv('FIREFOX', 'true');
+  try {
+    db.groups = [{ ...saved, tabs: [{ url: 'file:///tmp/a' }, ...saved.tabs] }];
+    expect((await restoreGroup('g1')).ok).toBe(true);
+    expect(c.tabs.create.mock.calls.map(([tab]) => tab.url)).toEqual(['https://a.example/', 'https://b.example/']);
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });

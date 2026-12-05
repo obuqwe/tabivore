@@ -38,9 +38,9 @@ async function linkTextFrom(tabId: number | undefined, url: string): Promise<str
 async function copyLink(tabId: number | undefined, url: string, copied?: boolean) {
   try {
     if (import.meta.env.FIREFOX) {
-      copied ??= await navigator.clipboard.writeText(url).then(
+      copied ??= await navigator.clipboard?.writeText(url).then(
         () => true,
-        () => false,
+        () => undefined,
       );
     }
     if (tabId === undefined) return;
@@ -82,7 +82,6 @@ async function swipeClose(tabId: number, delayMs: number, reply: (r: SwipeCloseR
 }
 
 async function runUiCommand(message: UiMessage, incognito = false): Promise<CommandResult> {
-  await ensureLocale(); // error texts come back in the user's language
   const run = (): Promise<CommandResult> => {
     switch (message.type) {
       case 'stash-tab':
@@ -95,7 +94,7 @@ async function runUiCommand(message: UiMessage, incognito = false): Promise<Comm
         return stash.stashLink(message.url, message.title, incognito);
     }
   };
-  return run().catch((error) => {
+  return ensureLocale().then(run).catch((error) => {
     void logError('background', error);
     return { ok: false, error: describeSaveError(error) };
   });
@@ -104,9 +103,14 @@ async function runUiCommand(message: UiMessage, incognito = false): Promise<Comm
 /** Wait for a burst of tab events (a group opening, a page loading its title) to end before saving the group. */
 const GROUP_SYNC_DELAY_MS = 1500;
 let groupSyncTimer: ReturnType<typeof setTimeout> | undefined;
+let groupSyncStarted: number | undefined;
 function scheduleGroupSync() {
+  groupSyncStarted ??= Date.now();
   clearTimeout(groupSyncTimer);
-  groupSyncTimer = setTimeout(() => void stash.syncLiveGroups().catch((error) => logError('group-sync', error)), GROUP_SYNC_DELAY_MS);
+  groupSyncTimer = setTimeout(() => {
+    groupSyncStarted = undefined;
+    void stash.syncLiveGroups().catch((error) => logError('group-sync', error));
+  }, Math.min(GROUP_SYNC_DELAY_MS, Math.max(0, groupSyncStarted + 12_000 - Date.now())));
 }
 
 export default defineBackground(() => {
@@ -173,7 +177,7 @@ export default defineBackground(() => {
       return false;
     }
     if (message.type === 'stash-with-note') {
-      void stash.stashTab(tabId, { quote: message.quote, note: message.note }).then(sendResponse);
+      void stash.stashTab(tabId, { quote: message.quote, note: message.note }).then(sendResponse, (error) => sendResponse({ ok: false, error: describeSaveError(error) }));
       return true;
     }
     return false;
@@ -203,7 +207,9 @@ export default defineBackground(() => {
         .then(() => runAutoBackup())
         .catch((error) => logError('background', error)),
   );
-  void syncActionTitle();
+  void chrome.alarms.get(stash.BADGE_ALARM).then((alarm) => {
+    if (!alarm) return syncActionTitle();
+  }).catch((error) => logError('background', error));
 
   // No popup: a click on the icon stashes the tab, or opens the settings when the user turned that off.
   chrome.action.onClicked.addListener(async (tab) => {
@@ -222,15 +228,19 @@ export default defineBackground(() => {
   void loadSettings().then(applyPrefs).catch((error) => logError('background', error));
   chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     if (info.menuItemId === 'stash-tab' && tab?.id !== undefined) void stash.stashTab(tab.id);
-    if (info.menuItemId === 'open-shelf') void openOwnPage('newtab').catch((error) => logError('background', error));
+    if (info.menuItemId === 'open-shelf') void openOwnPage('newtab', tab?.incognito).catch((error) => logError('background', error));
     if (info.menuItemId === 'stash-tab-keep' && tab?.id !== undefined) void stash.stashTab(tab.id, {}, false);
     if (info.menuItemId === 'stash-tab-close' && tab?.id !== undefined) void stash.stashTab(tab.id, {}, true);
     if (info.menuItemId === 'stash-quote' && tab?.id !== undefined) {
+      if (tab.incognito) {
+        await stash.stashTab(tab.id).catch((error) => logError('background', error));
+        return;
+      }
       const quote = info.selectionText ?? '';
-      await ensureLocale();
+      await ensureLocale().catch((error) => logError('background', error));
       const message: BackgroundMessage = { type: 'compose-note', quote, texts: noteTexts(), colorScheme: colorSchemeFor((await loadSettings()).theme) };
       const opened = await chrome.tabs.sendMessage(tab.id, message, { frameId: 0 }).then(
-        () => true,
+        (shown) => shown === true,
         () => false,
       );
       // A page we cannot script gets no dialog: keep the quote, skip the note, and say so on the icon.

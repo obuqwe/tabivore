@@ -44,7 +44,7 @@ describe('pinning', () => {
   it('keeps the pin when a pinned page is stashed again', () => {
     const list = [tab('a', { pinned: true }), tab('b')];
     const next = addStashedTab(list, { id: 'new', url: 'https://a.example/', title: 'A', savedAt: 5 });
-    expect(next[0]).toMatchObject({ id: 'new', pinned: true });
+    expect(next[0]).toMatchObject({ id: 'a', pinned: true });
   });
 
   it('moves and steps only inside the own part', () => {

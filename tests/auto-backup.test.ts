@@ -1,9 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
+  AUTO_BACKUP_ASK_AFTER_DAYS,
   AUTO_BACKUP_KEEP,
   autoBackupFileName,
   isAutoBackupName,
   isBackupDue,
+  shouldAskForAccess,
   staleBackupNames,
   writeBackupFile,
   type AutoBackupState,
@@ -115,4 +117,38 @@ describe('writing', () => {
     await expect(writeBackupFile(broken, 'x', new Date(2026, 9, 5))).resolves.toBe('tabivore-auto-2026-10-05.json');
     expect(files.size).toBe(1);
   });
+});
+
+describe('asking to allow the folder again', () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const now = noon(2026, 10, 10);
+
+  it('stays quiet the first days after the browser forgot the permission', () => {
+    expect(shouldAskForAccess(state({ status: 'needs-access', lastAt: now - DAY }), now)).toBe(false);
+    expect(shouldAskForAccess(state({ status: 'needs-access', lastAt: now - (AUTO_BACKUP_ASK_AFTER_DAYS * DAY - 1) }), now)).toBe(false);
+  });
+
+  it('asks once there has been no backup for a few days', () => {
+    expect(shouldAskForAccess(state({ status: 'needs-access', lastAt: now - AUTO_BACKUP_ASK_AFTER_DAYS * DAY }), now)).toBe(true);
+  });
+
+  it('asks at once when there was never a backup', () => {
+    expect(shouldAskForAccess(state({ status: 'needs-access' }), now)).toBe(true);
+  });
+
+  it('never asks while the backup works or is off', () => {
+    expect(shouldAskForAccess(state({ lastAt: now - 10 * DAY }), now)).toBe(false);
+    expect(shouldAskForAccess(state({ enabled: false, status: 'needs-access' }), now)).toBe(false);
+  });
+});
+
+it('aborts a failed write and preserves its original error', async () => {
+  const { dir } = fakeFolder();
+  const abort = vi.fn().mockRejectedValue(new Error('already aborted'));
+  const close = vi.fn();
+  const stream = { write: vi.fn().mockRejectedValue(new Error('disk full')), abort, close };
+  const broken = { ...dir, getFileHandle: async () => ({ createWritable: async () => stream }) };
+  await expect(writeBackupFile(broken, '{}', new Date())).rejects.toThrow('disk full');
+  expect(abort).toHaveBeenCalledOnce();
+  expect(close).not.toHaveBeenCalled();
 });

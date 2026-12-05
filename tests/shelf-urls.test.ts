@@ -105,3 +105,7 @@ describe('isGroupColor', () => {
     for (const text of ['toString', 'constructor', '__proto__', 'hasOwnProperty', 'magenta', '']) expect(isGroupColor(text), text).toBe(false);
   });
 });
+
+it.each(['https://', 'https:// foo', 'ftp://', 'https://a.test/line\nbreak'])('rejects malformed shelf address %j', (url) => {
+  expect(isStashableUrl(url)).toBe(false);
+});

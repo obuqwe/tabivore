@@ -39,11 +39,28 @@ async function shrink(blob: Blob): Promise<string | undefined> {
 
 /** The tab's icon as a data: URL. A web address is fetched without cookies, from the browser's cache when it has it. */
 async function iconData(src: string): Promise<string | undefined> {
-  if (src.startsWith('data:image/')) return src.length <= ICON_MAX_CHARS ? src : shrink(await (await fetch(src)).blob());
-  if (!/^https?:\/\//i.test(src)) return undefined;
-  const response = await fetch(src, { credentials: 'omit', cache: 'force-cache', referrerPolicy: 'no-referrer' });
+  const maxBytes = 512 * 1024;
+  const data = src.startsWith('data:image/');
+  if (data && src.length <= ICON_MAX_CHARS) return src;
+  if (data && src.length > maxBytes * 2) return undefined;
+  if (!data && !/^https?:\/\//i.test(src)) return undefined;
+  const response = await fetch(src, { signal: AbortSignal.timeout(5000), credentials: 'omit', cache: 'force-cache', referrerPolicy: 'no-referrer' });
   if (!response.ok) return undefined;
-  const blob = await response.blob();
+  const reader = response.body?.getReader();
+  if (!reader) return undefined;
+  const chunks: BlobPart[] = [];
+  let size = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > maxBytes) {
+      await reader.cancel();
+      return undefined;
+    }
+    chunks.push(new Uint8Array(value));
+  }
+  const blob = new Blob(chunks, { type: response.headers.get('content-type') ?? '' });
   if (!blob.type.startsWith('image/') && !/\.ico(\?|$)/i.test(src)) return undefined;
   return shrink(blob);
 }

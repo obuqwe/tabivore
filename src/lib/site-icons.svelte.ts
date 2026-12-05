@@ -1,4 +1,5 @@
 /** The site icon cache as seen by the pages: one shared reactive copy, read once and kept up to date. */
+import { followValue } from './stored-core';
 import { siteIconsItem } from './site-icons';
 import { iconKey, type IconCache } from './site-icons-core';
 
@@ -7,8 +8,7 @@ let started = false;
 
 function follow() {
   started = true;
-  void siteIconsItem.getValue().then((value) => (icons = value)).catch(() => {});
-  siteIconsItem.watch((value) => (icons = value ?? {}));
+  followValue(siteIconsItem, (value) => (icons = value ?? {}), () => {});
 }
 
 /** The kept icon for an address (a data: URL), or undefined when there is none. */

@@ -8,7 +8,7 @@ vi.mock('../src/lib/shelf-storage', () => ({
   stashedGroupsItem: {},
   liveGroupsItem: {},
   updateItem: async (_item: unknown, fn: (list: unknown[]) => unknown[]) => {
-    state.list = fn(state.list);
+    state.list = await fn(state.list);
   },
 }));
 vi.mock('../src/lib/storage', () => ({
@@ -203,9 +203,60 @@ describe('auto-archive', () => {
       if (Array.isArray(ids)) throw new Error('No tab with id: 7');
       if (ids === 7) throw new Error('No tab with id: 7');
     }) as () => Promise<void>);
-    expect(await archiveIdleTabs(now)).toBe(2);
+    // 7 stays open, so it is not counted as archived.
+    expect(await archiveIdleTabs(now)).toBe(1);
     expect(remove).toHaveBeenCalledWith(8);
     remove.mockImplementation(async () => {});
+  });
+
+  it('rolls back a tab that became active during the retry after a failed bulk close', async () => {
+    const other = 'https://other.example/';
+    let failed = false;
+    chromeMock().tabs.query = async () => [
+      { ...idle, id: 7, active: failed },
+      { ...idle, id: 8, url: other },
+      { id: 9, windowId: 1 },
+    ];
+    remove.mockImplementation((async (ids: unknown) => {
+      if (Array.isArray(ids)) {
+        failed = true;
+        throw new Error('Tabs cannot be edited right now');
+      }
+    }) as () => Promise<void>);
+    expect(await archiveIdleTabs(now)).toBe(1);
+    expect(remove).toHaveBeenCalledWith(8);
+    expect(remove).not.toHaveBeenCalledWith(7);
+    expect((state.list as StashedTab[]).map((tab) => tab.url)).toEqual([other]);
+    remove.mockImplementation(async () => {});
+  });
+
+  it('rolls back a tab whose single close fails after a failed bulk close', async () => {
+    const other = 'https://other.example/';
+    chromeMock().tabs.query = async () => [{ ...idle, id: 7 }, { ...idle, id: 8, url: other }, { id: 9, windowId: 1 }];
+    remove.mockImplementation((async (ids: unknown) => {
+      if (Array.isArray(ids) || ids === 7) throw new Error('Tabs cannot be edited right now');
+    }) as () => Promise<void>);
+    expect(await archiveIdleTabs(now)).toBe(1);
+    expect((state.list as StashedTab[]).map((tab) => tab.url)).toEqual([other]);
+    remove.mockImplementation(async () => {});
+  });
+
+  it('a window that closes before its replacement tab opens does not stop the other windows', async () => {
+    const other = 'https://other.example/';
+    const tabs = [
+      { ...idle, id: 7, windowId: 1 },
+      { ...idle, id: 8, windowId: 2, url: other },
+      { id: 10, windowId: 2, active: true },
+    ];
+    chromeMock().tabs.query = async (query: { windowId?: number }) =>
+      tabs.filter((tab) => query.windowId === undefined || tab.windowId === query.windowId);
+    chromeMock().tabs.create = vi.fn(async () => {
+      throw new Error('No window with id: 1.');
+    });
+    expect(await archiveIdleTabs(now)).toBe(1);
+    expect(remove).toHaveBeenCalledTimes(1);
+    expect(remove).toHaveBeenCalledWith([8]);
+    expect((state.list as StashedTab[]).map((tab) => tab.url)).toEqual([other]);
   });
 
   it('the alarm exists only while the setting is on', async () => {
@@ -264,4 +315,68 @@ describe('stashTab page notice', () => {
     expect((await stashTab(5)).ok).toBe(false);
     expect(sendMessage).not.toHaveBeenCalled();
   });
+});
+
+it('leaves a tab activated during the unsaved-input IPC off the shelf', async () => {
+  const now = Date.now();
+  const tab = { id: 7, windowId: 1, url, lastAccessed: now - 7_200_000, groupId: -1, active: false };
+  chrome.tabs.query = vi.fn(async () => [{ ...tab }]) as never;
+  sendMessage.mockImplementationOnce(async () => { tab.active = true; });
+  expect(await archiveIdleTabs(now)).toBe(0);
+  expect(state.list).toEqual([]);
+  expect(remove).not.toHaveBeenCalled();
+});
+
+it('reports a saved tab as successful when its window closes before the replacement tab opens', async () => {
+  state.closeAfterStash = true;
+  chrome.tabs.query = vi.fn(async () => [{ id: 5, windowId: 1 }]) as never;
+  chrome.tabs.create = vi.fn(async () => {
+    throw new Error('No window with id: 1.');
+  }) as never;
+  const result = await stashTab(5);
+  expect(result).toEqual({ ok: true });
+  expect(remove).not.toHaveBeenCalled();
+  expect(state.list).toHaveLength(1);
+});
+
+it('reports a saved tab as successful when the tab refuses to close', async () => {
+  remove.mockImplementation(async () => {
+    throw new Error('Tabs cannot be edited right now (user may be dragging a tab).');
+  });
+  try {
+    const result = await stashTab(5, {}, true);
+    expect(result).toEqual({ ok: true });
+    expect(remove).toHaveBeenCalledWith(5);
+    expect(state.list).toHaveLength(1);
+  } finally {
+    remove.mockImplementation(async () => {});
+  }
+});
+
+it('reports a saved tab as successful when its window is already gone', async () => {
+  chrome.tabs.query = vi.fn(async () => []) as never;
+  expect((await stashTab(5, {}, true)).ok).toBe(true);
+  expect(remove).not.toHaveBeenCalled();
+});
+
+it('rolls back a stale archive when a tab becomes pinned during the storage write', async () => {
+  const now = Date.now();
+  const tab = { id: 8, windowId: 1, url, lastAccessed: now - 7_200_000, groupId: -1 };
+  chrome.tabs.query = vi.fn(async (query: { windowId?: number }) => [{ ...tab, pinned: query.windowId !== undefined }]) as never;
+  expect(await archiveIdleTabs(now)).toBe(0);
+  expect(state.list).toEqual([]);
+  expect(remove).not.toHaveBeenCalled();
+});
+
+it('opens a replacement before retrying survivors of a bulk archive', async () => {
+  const now = Date.now();
+  const tab = { id: 8, windowId: 1, url, groupId: -1, lastAccessed: now - 7_200_000 };
+  let sole = false;
+  const create = vi.fn(async () => { sole = false; });
+  chrome.tabs.create = create as never;
+  chrome.tabs.query = vi.fn(async () => sole ? [tab] : [tab, { id: 9, active: true }]) as never;
+  remove.mockImplementationOnce(async () => { sole = true; throw new Error('bulk failed'); });
+  expect(await archiveIdleTabs(now)).toBe(1);
+  expect(create).toHaveBeenCalledWith({ active: true, windowId: 1 });
+  expect(remove).toHaveBeenLastCalledWith(8);
 });

@@ -42,3 +42,13 @@ describe('withIcons', () => {
     expect(next['new.com']).toBeDefined();
   });
 });
+
+it('bounds large icon batches by total size and excludes uppercase file schemes', () => {
+  const icon = png + 'a'.repeat(23_000);
+  const old = Object.fromEntries(Array.from({ length: 150 }, (_, at) => [String(at), { icon, at }]));
+  const cache = withIcons(old, [['new.test', icon]], 200)!;
+  expect(JSON.stringify(cache).length).toBeLessThanOrEqual(1_200_000);
+  expect(cache['new.test']).toBeDefined();
+  expect(cache['0']).toBeUndefined();
+  expect(iconKey('FILE://server/shared/path')).toBe('');
+});

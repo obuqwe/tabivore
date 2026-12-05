@@ -18,7 +18,7 @@ export function emptyState(): TabState {
 }
 
 export function addOpener(s: TabState, tabId: number, openerId: number): void {
-  s.openers[tabId] = openerId;
+  s.openers[tabId] = openerId === tabId ? ORPHAN : openerId;
 }
 
 /** True for tabs that were opened from another tab (link, window.open). */
@@ -49,11 +49,11 @@ export function removeTab(s: TabState, tabId: number): void {
   delete s.openers[tabId];
   for (const key of Object.keys(s.openers)) {
     const child = Number(key);
-    if (s.openers[child] === tabId) s.openers[child] = grandparent ?? ORPHAN;
+    if (s.openers[child] === tabId) addOpener(s, child, grandparent ?? ORPHAN);
   }
   for (const key of Object.keys(s.mru)) {
     const windowId = Number(key);
-    s.mru[windowId] = (s.mru[windowId] ?? []).filter((id) => id !== tabId);
+    detachFromWindow(s, windowId, tabId);
   }
 }
 
@@ -62,11 +62,11 @@ export function replaceTab(s: TabState, oldId: number, newId: number): void {
   const parent = s.openers[oldId];
   if (parent !== undefined) {
     delete s.openers[oldId];
-    s.openers[newId] = parent;
+    addOpener(s, newId, parent);
   }
   for (const key of Object.keys(s.openers)) {
     const child = Number(key);
-    if (s.openers[child] === oldId) s.openers[child] = newId;
+    if (s.openers[child] === oldId) addOpener(s, child, newId);
   }
   for (const key of Object.keys(s.mru)) {
     const windowId = Number(key);
@@ -76,5 +76,7 @@ export function replaceTab(s: TabState, oldId: number, newId: number): void {
 
 /** Remove a tab from one window's recency list (it moved to another window). */
 export function detachFromWindow(s: TabState, windowId: number, tabId: number): void {
-  s.mru[windowId] = (s.mru[windowId] ?? []).filter((id) => id !== tabId);
+  const remaining = (s.mru[windowId] ?? []).filter((id) => id !== tabId);
+  if (remaining.length) s.mru[windowId] = remaining;
+  else delete s.mru[windowId];
 }

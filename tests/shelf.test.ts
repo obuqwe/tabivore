@@ -39,15 +39,20 @@ import {
   pickOpenTab,
   pickTabOnPage,
   removeById,
+  restoreRemoved,
   saveGroup,
   shortTitle,
   suggestFromHistory,
   suggestSites,
   tabsCount,
+  undoMoveBetweenGroupsChecked,
+  undoMoveToGroup,
   urlTaken,
+  type Site,
   type StashedGroup,
   type StashedTab,
 } from '../src/lib/shelf';
+import { findDuplicate } from '../src/lib/site-list';
 
 const tab = (url: string, id = url): StashedTab => ({ id, url, title: url, savedAt: 1 });
 const group = (id: string, title = id): StashedGroup => ({ id, title, color: 'red', tabs: [], savedAt: 1 });
@@ -114,7 +119,7 @@ describe('shelf helpers', () => {
 
   it('puts the newest stashed tab on top without duplicates', () => {
     const list = addStashedTab([tab('https://a.com', '1'), tab('https://b.com', '2')], tab('https://a.com', '3'));
-    expect(list.map((t) => t.id)).toEqual(['3', '2']);
+    expect(list.map((t) => t.id)).toEqual(['1', '2']);
   });
 
   it('updates a stashed group in place or adds a new one on top', () => {
@@ -224,7 +229,7 @@ describe('shelf helpers', () => {
     const withNote: StashedTab = { ...tab('https://a.com', '1'), annotations: [{ quote: 'цитата', note: 'зачем' }] };
     const again = addStashedTab([withNote], tab('https://a.com', '2'));
     expect(again).toHaveLength(1);
-    expect(again[0]).toMatchObject({ id: '2', annotations: [{ quote: 'цитата', note: 'зачем' }] });
+    expect(again[0]).toMatchObject({ id: '1', annotations: [{ quote: 'цитата', note: 'зачем' }] });
     expect('annotations' in addStashedTab([], tab('https://b.com'))[0]!).toBe(false);
   });
 
@@ -557,5 +562,39 @@ describe('groups holding a stashed page', () => {
     const groups = [group('a', ['https://site.com/other'])];
     expect(groupsWithPage(groups, 'https://site.com/page')).toEqual([]);
     expect(groupsWithPage([], 'https://site.com/page')).toEqual([]);
+  });
+});
+
+describe('empty target group cleanup on undo & Sites duplicate prevention', () => {
+  const mkGroup = (id: string, urls: string[]): StashedGroup => ({
+    id, title: id, color: 'grey', savedAt: 1, tabs: urls.map((url) => ({ url, title: url })),
+  });
+
+  it('undoMoveToGroup drops the target group when removing its only tab leaves it empty', () => {
+    const removed = { item: tab('https://a.test/', 't1'), index: 0 };
+    const result = undoMoveToGroup([], [mkGroup('g1', ['https://a.test/'])], 'g1', removed, 0);
+    expect(result.applied).toBe(true);
+    expect(result.tabs.map((x) => x.id)).toEqual(['t1']);
+    expect(result.groups).toEqual([]);
+  });
+
+  it('undoMoveBetweenGroupsChecked drops the target group when its last tab returns to the source', () => {
+    const moved = { status: 'moved' as const, groups: [], link: { url: 'https://a.test/', title: 'A' }, fromAt: 0, toAt: 0 };
+    const result = undoMoveBetweenGroupsChecked(
+      [mkGroup('from', ['https://b.test/']), mkGroup('to', ['https://a.test/'])],
+      'from',
+      'to',
+      moved,
+    );
+    expect(result.applied).toBe(true);
+    expect(result.groups.map((g) => g.id)).toEqual(['from']);
+    expect(result.groups[0]!.tabs.map((x) => x.url)).toEqual(['https://a.test/', 'https://b.test/']);
+  });
+
+  it('Sites undo skips restoring a site whose URL was added under another id meanwhile', () => {
+    const removed: Site = { id: 's1', title: 'Example', url: 'https://example.com/' };
+    const current: Site[] = [{ id: 's2', title: 'Example 2', url: 'http://www.example.com' }];
+    const restored = restoreRemoved(current, [{ item: removed, index: 0 }], (list, item) => !!findDuplicate(list, item.id, item.url));
+    expect(restored).toEqual(current);
   });
 });

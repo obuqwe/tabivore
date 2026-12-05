@@ -44,11 +44,26 @@ const sameDay = (a: number, b: number): boolean => {
 export const isBackupDue = (state: AutoBackupState, now: number): boolean =>
   state.enabled && (state.status !== 'ok' || state.lastAt === undefined || !sameDay(state.lastAt, now));
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * How long the new tab stays quiet about a lost folder permission. A permission granted "this time" is gone
+ * after every restart of the browser, and asking about it every morning is worse than missing a day or two:
+ * the hourly check keeps trying, and the settings page shows the state at once.
+ */
+export const AUTO_BACKUP_ASK_AFTER_DAYS = 3;
+
+/** Whether the new tab should ask to allow the folder again: only after days without a successful backup. */
+export const shouldAskForAccess = (state: AutoBackupState, now: number): boolean =>
+  state.enabled &&
+  state.status === 'needs-access' &&
+  (state.lastAt === undefined || now - state.lastAt >= AUTO_BACKUP_ASK_AFTER_DAYS * DAY_MS);
+
 /** What is used of a directory handle (the permission methods are not in the DOM typings yet). */
 export interface FolderHandle {
   readonly name: string;
   getFileHandle(name: string, options?: { create?: boolean }): Promise<{
-    createWritable(): Promise<{ write(data: string): Promise<void>; close(): Promise<void> }>;
+    createWritable(): Promise<{ write(data: string): Promise<void>; close(): Promise<void>; abort?(): Promise<void> }>;
   }>;
   removeEntry(name: string): Promise<void>;
   values(): AsyncIterable<{ kind: string; name: string }>;
@@ -62,7 +77,12 @@ export interface FolderHandle {
 export async function writeBackupFile(dir: FolderHandle, json: string, now: Date, keep: number = AUTO_BACKUP_KEEP): Promise<string> {
   const name = autoBackupFileName(now);
   const writable = await (await dir.getFileHandle(name, { create: true })).createWritable();
-  await writable.write(json);
+  try {
+    await writable.write(json);
+  } catch (error) {
+    await writable.abort?.().catch(() => {});
+    throw error;
+  }
   await writable.close(); // the browser swaps the file in only here: a failed write leaves the old one
   try {
     const names: string[] = [];

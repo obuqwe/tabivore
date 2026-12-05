@@ -1,7 +1,19 @@
-import { pickTabOnPage } from './shelf';
+import { isStashableUrl, pickTabOnPage } from './shelf';
 
 /** Go to the address in this tab; where the page cannot navigate itself, a new tab is opened instead. */
-function navigate(url: string): void {
+async function navigate(url: string, current?: chrome.tabs.Tab): Promise<void> {
+  if (!/^https?:/i.test(url)) {
+    if (current?.id !== undefined) {
+      try {
+        await chrome.tabs.update(current.id, { url });
+        return;
+      } catch {
+        // The shelf tab closed meanwhile.
+      }
+    }
+    await chrome.tabs.create({ url }).catch(() => {});
+    return;
+  }
   try {
     location.href = url;
   } catch {
@@ -16,7 +28,14 @@ function navigate(url: string): void {
  * the link is still followed (the click was already taken over, so it must not be left dead).
  */
 export async function openOrSwitch(event: MouseEvent, url: string): Promise<void> {
-  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  if (!isStashableUrl(url) || event.button > 1) return;
+  if (event.button === 1 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+    if (!/^https?:/i.test(url)) {
+      event.preventDefault();
+      await chrome.tabs.create({ url, active: event.shiftKey }).catch(() => {});
+    }
+    return;
+  }
   event.preventDefault();
   let current: chrome.tabs.Tab | undefined;
   let match: chrome.tabs.Tab | undefined;
@@ -25,17 +44,17 @@ export async function openOrSwitch(event: MouseEvent, url: string): Promise<void
     current = here;
     match = pickTabOnPage(open, url, here?.id);
   } catch {
-    navigate(url);
+    await navigate(url, current);
     return;
   }
   if (match?.id === undefined) {
-    navigate(url);
+    await navigate(url, current);
     return;
   }
   try {
     await chrome.tabs.update(match.id, { active: true });
   } catch {
-    navigate(url);
+    await navigate(url, current);
     return;
   }
   try {

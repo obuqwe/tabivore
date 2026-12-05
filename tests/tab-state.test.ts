@@ -82,3 +82,13 @@ describe('tab-state', () => {
     expect(mruCandidates(s, 1, 99)).toEqual([3]);
   });
 });
+
+it('avoids a self-parent after replacement and removes empty recency lists', () => {
+  const state = emptyState();
+  addOpener(state, 1, 2);
+  replaceTab(state, 1, 2);
+  expect(parentOf(state, 2)).toBeUndefined();
+  touch(state, 4, 2);
+  removeTab(state, 2);
+  expect(state.mru).toEqual({});
+});

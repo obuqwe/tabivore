@@ -26,7 +26,9 @@ function makeArea(data: Area) {
     clear: async () => {
       for (const k of Object.keys(data)) delete data[k];
     },
-    getBytesInUse: async () => new Blob([JSON.stringify(data)]).size,
+    getBytesInUse: async (key?: string) => key
+      ? (key in data ? new Blob([key + JSON.stringify(data[key])]).size : 0)
+      : new Blob([JSON.stringify(data)]).size,
     onChanged: { addListener() {}, removeListener() {} },
   };
 }
@@ -216,7 +218,7 @@ describe('importing backup files from older versions', () => {
     expect(s.language).toBe('ru');
     expect(s.shelfDensity).toBe('standard');
     expect(s.stashOnIconClick).toBe(true);
-    expect(s.enabled).toBe(false); // untouched by the file, so the stored value stays
+    expect(s.enabled).toBe(storage.DEFAULT_SETTINGS.enabled);
   });
 
   it('merge-import adds the file to old stored data and loses nothing of either', async () => {

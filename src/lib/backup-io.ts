@@ -1,13 +1,18 @@
 import type { WxtStorageItem } from '@wxt-dev/storage';
-import { backupFileName, buildBackup, mergeDismissed, mergeGroups, mergeSites, mergeTabs, parseBackup, type BackupData } from './backup';
+import { backupFileName, buildBackup, mergeBackup, parseBackup, type BackupData } from './backup';
 import {
   dismissedSuggestionsItem,
   sitesItem,
   stashedGroupsItem,
   stashedTabsItem,
-  updateItem,
+  liveGroupsItem,
+  detachedGroupsItem,
+  sizeOf,
+  assertGrowth,
 } from './shelf-storage';
-import { DEFAULT_SETTINGS, loadSettings, updateSettings, type Settings } from './storage';
+import { DEFAULT_SETTINGS, loadSettings, settingsItem, type Settings } from './storage';
+import { withLock } from './lock';
+import { logError } from './error-log';
 
 export type ImportMode = 'merge' | 'replace';
 
@@ -36,44 +41,43 @@ export async function downloadBackup(): Promise<void> {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
-/**
- * Write the file's data. All or nothing: if a write is refused (storage full), what was already written is
- * put back, so a failed import leaves the data as it was. Each list is read, merged and written under its
- * own lock (a stash from a hotkey meanwhile is kept, not overwritten by an older copy). Data first, then
- * the settings, which are the last write and so need no rollback of their own.
- */
-export async function applyImport(incoming: BackupData, mode: ImportMode): Promise<void> {
-  const rollback: (() => Promise<void>)[] = [];
+/** Lock the same keys as individual edits, in the tabs-before-groups order used by updateShelf. */
+export function applyImport(incoming: BackupData, mode: ImportMode): Promise<void> {
+  const keys = ['group-sync', stashedTabsItem.key, stashedGroupsItem.key, sitesItem.key, dismissedSuggestionsItem.key, liveGroupsItem.key, settingsItem.key];
+  const locked = (index: number): Promise<void> => index === keys.length
+    ? writeImport(incoming, mode)
+    : withLock(keys[index]!, () => locked(index + 1));
+  return locked(0);
+}
 
-  async function write<T>(item: WxtStorageItem<T, Record<string, unknown>>, combine: (current: T) => T): Promise<void> {
-    let before: { value: T } | undefined;
-    await updateItem(item, (current) => {
-      before = { value: current };
-      return combine(current);
-    });
-    const saved = before;
-    if (saved) rollback.push(() => updateItem(item, () => saved.value, { skipRoomCheck: true }));
+async function writeImport(incoming: BackupData, mode: ImportMode): Promise<void> {
+  const current = await readAll();
+  const next = mode === 'merge' ? mergeBackup(current, incoming) : incoming;
+  const writes: Array<{ run: () => Promise<void>; undo: () => Promise<void> }> = [];
+  let growth = 0;
+  function stage<T>(item: WxtStorageItem<T, Record<string, unknown>>, before: T, after: T) {
+    if (item.key.startsWith('local:')) growth += sizeOf(after) - sizeOf(before);
+    writes.push({ run: () => item.setValue(after), undo: () => item.setValue(before) });
   }
-
-  const merge = mode === 'merge';
-  const settingsBefore = await loadSettings();
+  if (mode === 'replace') {
+    stage(settingsItem, await settingsItem.getValue(), { ...DEFAULT_SETTINGS, ...incoming.settings as Partial<Settings> });
+    stage(liveGroupsItem, await liveGroupsItem.getValue(), {});
+    stage(detachedGroupsItem, await detachedGroupsItem.getValue(), next.stashedGroups.map((group) => group.id));
+  }
+  stage(sitesItem, current.sites, next.sites);
+  stage(stashedTabsItem, current.stashedTabs, next.stashedTabs);
+  stage(stashedGroupsItem, current.stashedGroups, next.stashedGroups);
+  stage(dismissedSuggestionsItem, current.dismissedSuggestions, next.dismissedSuggestions);
+  await assertGrowth(growth, next.settings.liftStorageLimit === true);
+  const completed: typeof writes = [];
   try {
-    await write(sitesItem, (cur) => (merge ? mergeSites(cur, incoming.sites) : incoming.sites));
-    await write(stashedTabsItem, (cur) => (merge ? mergeTabs(cur, incoming.stashedTabs) : incoming.stashedTabs));
-    await write(stashedGroupsItem, (cur) => (merge ? mergeGroups(cur, incoming.stashedGroups) : incoming.stashedGroups));
-    await write(dismissedSuggestionsItem, (cur) => (merge ? mergeDismissed(cur, incoming.dismissedSuggestions) : incoming.dismissedSuggestions));
-    if (!merge) {
-      const patch = incoming.settings as Partial<Settings>;
-      try {
-        await updateSettings(patch);
-      } catch (error) {
-        // a single write: nothing of the settings is written; restore the keys in case it was
-        await updateSettings(Object.fromEntries(Object.keys(patch).map((k) => [k, settingsBefore[k as keyof Settings]])) as Partial<Settings>).catch(() => {});
-        throw error;
-      }
+    for (const write of writes) {
+      await write.run();
+      completed.push(write);
     }
   } catch (error) {
-    for (const undo of rollback.reverse()) await undo().catch(() => {});
+    // Every staged write is put back, even when one rollback fails; the caller hears the original error.
+    for (const write of completed.reverse()) await write.undo().catch((undoError) => void logError('import-rollback', undoError));
     throw error;
   }
 }

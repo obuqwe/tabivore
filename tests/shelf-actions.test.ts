@@ -9,6 +9,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 type Area = Record<string, unknown>;
 const areas: Record<'local' | 'session' | 'sync' | 'managed', Area> = { local: {}, session: {}, sync: {}, managed: {} };
 const failing = new Set<string>();
+/** Keys that accept this many more writes, then refuse the next ones (a rollback that fails). */
+const writesLeft = new Map<string, number>();
 
 function makeArea(data: Area) {
   return {
@@ -19,6 +21,11 @@ function makeArea(data: Area) {
     },
     set: async (items: Area) => {
       for (const k of Object.keys(items)) if (failing.has(k)) throw new Error('write failed');
+      for (const k of Object.keys(items)) {
+        const left = writesLeft.get(k);
+        if (left === 0) throw new Error('undo failed');
+        if (left !== undefined) writesLeft.set(k, left - 1);
+      }
       for (const [k, v] of Object.entries(items)) data[k] = structuredClone(v);
     },
     remove: async (keys: string | string[]) => {
@@ -27,7 +34,9 @@ function makeArea(data: Area) {
     clear: async () => {
       for (const k of Object.keys(data)) delete data[k];
     },
-    getBytesInUse: async () => new Blob([JSON.stringify(data)]).size,
+    getBytesInUse: async (key?: string) => key
+      ? (key in data ? new Blob([key + JSON.stringify(data[key])]).size : 0)
+      : new Blob([JSON.stringify(data)]).size,
     onChanged: { addListener() {}, removeListener() {} },
   };
 }
@@ -52,6 +61,7 @@ vi.mock('../src/lib/error-log', () => ({ logError: async () => {} }));
 beforeEach(() => {
   for (const data of Object.values(areas)) for (const k of Object.keys(data)) delete data[k];
   failing.clear();
+  writesLeft.clear();
   offers.length = 0;
   vi.resetModules();
 });
@@ -219,13 +229,15 @@ describe('applyImport', () => {
     areas.local.settings = { enabled: true, threshold: 200 };
   };
 
-  it('replaces everything, settings last', async () => {
+  it('replaces settings with file values over defaults and detaches live groups', async () => {
     seed();
     const { io, storage } = await load();
+    areas.session.liveGroups = { og: 42 };
     await io.applyImport(incoming(), 'replace');
+    expect(areas.session.liveGroups).toEqual({});
     expect(areas.local.sites).toEqual(incoming().sites);
     expect(areas.local.dismissedSuggestions).toEqual(['new.com']);
-    expect(await storage.loadSettings()).toMatchObject({ enabled: false, threshold: 200 });
+    expect(await storage.loadSettings()).toMatchObject({ enabled: false, threshold: storage.DEFAULT_SETTINGS.threshold });
   });
 
   it('puts back data, dismissed hosts and settings when a write fails', async () => {
@@ -241,6 +253,30 @@ describe('applyImport', () => {
     }
   });
 
+  it('restores the live and detached group links when a later write fails', async () => {
+    seed();
+    areas.session.liveGroups = { og: 42 };
+    areas.session.detachedGroups = ['kept'];
+    const { io } = await load();
+    failing.add('stashedGroups');
+    await expect(io.applyImport(incoming(), 'replace')).rejects.toThrow('write failed');
+    expect(areas.session.liveGroups).toEqual({ og: 42 });
+    expect(areas.session.detachedGroups).toEqual(['kept']);
+  });
+
+  it('runs every rollback and rethrows the original error when one rollback fails', async () => {
+    seed();
+    const before = structuredClone(areas.local);
+    areas.session.liveGroups = { og: 42 };
+    const { io } = await load();
+    failing.add('stashedGroups');
+    writesLeft.set('stashedTabs', 1); // the import write goes through, putting it back fails
+    await expect(io.applyImport(incoming(), 'replace')).rejects.toThrow('write failed');
+    expect(areas.local.stashedTabs).toEqual(incoming().stashedTabs);
+    for (const k of ['sites', 'settings', 'stashedGroups', 'dismissedSuggestions']) expect(areas.local[k], k).toEqual(before[k]);
+    expect(areas.session.liveGroups).toEqual({ og: 42 });
+  });
+
   it('merges against what is stored at the moment of the write, not an earlier read', async () => {
     seed();
     const { io, shelf } = await load();
@@ -249,5 +285,48 @@ describe('applyImport', () => {
     await io.applyImport(incoming(), 'merge');
     const ids = (await shelf.stashedTabsItem.getValue()).map((x) => x.id);
     expect(ids).toEqual(['nt', 'hotkey', 'ot']);
+  });
+});
+
+it('uses net growth for imports and restores a lifted limit before a large write', async () => {
+  const { io, storage } = await load();
+  const large = 'x'.repeat(storage.STORAGE_SOFT_LIMIT + 10);
+  const file = { sites: [], stashedGroups: [], dismissedSuggestions: [], stashedTabs: [tab('a', 'https://a/', { title: large })], settings: { liftStorageLimit: true } };
+  await io.applyImport(file, 'replace');
+  expect((await storage.loadSettings()).liftStorageLimit).toBe(true);
+  await storage.updateSettings({ liftStorageLimit: false });
+  await io.applyImport({ ...file, settings: {}, stashedTabs: [], sites: [{ id: 's', url: 'https://s/', title: large.slice(0, -2048) }] }, 'replace');
+  expect(areas.local.stashedTabs).toEqual([]);
+  expect((await storage.loadSettings()).liftStorageLimit).toBe(false);
+});
+
+describe('updateShelf near the storage limit', () => {
+  const fill = (storage: { STORAGE_SOFT_LIMIT: number }) => 'x'.repeat(storage.STORAGE_SOFT_LIMIT - 4096);
+
+  it('lets a change that only moves data through, whatever the total', async () => {
+    const { shelf, storage } = await load();
+    areas.local.stashedTabs = [tab('t', 'https://t.test/', { title: fill(storage) })];
+    areas.local.stashedGroups = [group('g', [])];
+    const result = await shelf.updateShelf((tabs, groups) => ({
+      tabs: [],
+      groups: groups.map((g) => ({ ...g, tabs: tabs.map((x) => ({ url: x.url, title: x.title })) })),
+      result: 'moved',
+    }));
+    expect(result).toBe('moved');
+    expect(areas.local.stashedTabs).toEqual([]);
+    expect((areas.local.stashedGroups as Array<{ tabs: unknown[] }>)[0]!.tabs).toHaveLength(1);
+  });
+
+  it('refuses net growth past the limit and writes neither list', async () => {
+    const { shelf, storage } = await load();
+    areas.local.stashedTabs = [tab('t', 'https://t.test/', { title: fill(storage) })];
+    areas.local.stashedGroups = [group('g', [])];
+    const before = structuredClone(areas.local);
+    await expect(shelf.updateShelf((tabs, groups) => ({
+      tabs: [...tabs, tab('u', 'https://u.test/')],
+      groups: [...groups, group('big', ['https://big.test/'.padEnd(8192, 'b')])],
+      result: 'grown',
+    }))).rejects.toThrow('storage quota exceeded');
+    expect(areas.local).toEqual(before);
   });
 });

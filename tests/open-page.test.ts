@@ -56,3 +56,18 @@ describe('countByGroup', () => {
     ]);
   });
 });
+
+it('opens local files through tabs APIs on primary and modified clicks', async () => {
+  const url = 'file:///tmp/report.html';
+  const create = vi.fn().mockResolvedValue({});
+  const update = vi.fn().mockResolvedValue({});
+  vi.stubGlobal('chrome', { tabs: { create, update, query: async () => [], getCurrent: async () => ({ id: 5 }) } });
+  await openOrSwitch(click(), url);
+  expect(update).toHaveBeenCalledWith(5, { url });
+  for (const modifiers of [{ ctrlKey: true }, { button: 1 }, { shiftKey: true }, { metaKey: true }]) {
+    const event = click(modifiers);
+    await openOrSwitch(event, url);
+    expect(event.preventDefault).toHaveBeenCalledOnce();
+    expect(create).toHaveBeenLastCalledWith({ url, active: !!event.shiftKey });
+  }
+});

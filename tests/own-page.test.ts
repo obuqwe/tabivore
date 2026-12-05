@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest';
-import { findPageTab, isFirstInstall } from '../src/lib/own-page';
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('../src/lib/storage', () => ({ loadSettings: async () => ({ showShelfOnNewTab: true }) }));
+import { findPageTab, isFirstInstall, openOwnPage } from '../src/lib/own-page';
 import { shortcutOf, shortcutRows } from '../src/lib/shortcuts';
 
 const page = 'chrome-extension://abc/newtab.html';
@@ -47,4 +49,22 @@ describe('shortcuts', () => {
     expect(shortcutOf(commands, 'stash-tab-keep')).toBe('');
     expect(shortcutOf(commands, 'nope')).toBe('');
   });
+});
+
+it('reuses Chromium new tabs only in the requested browsing context', async () => {
+  const update = vi.fn().mockResolvedValue({});
+  const query = async () => [
+    { id: 1, url: 'chrome://newtab/', incognito: false },
+    { id: 2, url: page, incognito: true, lastAccessed: 200 },
+  ];
+  vi.stubGlobal('chrome', { runtime: { getURL: () => page }, tabs: { query, update } });
+  try {
+    await openOwnPage('newtab');
+    expect(update).toHaveBeenLastCalledWith(1, { active: true });
+    await openOwnPage('newtab', true);
+    expect(update).toHaveBeenLastCalledWith(2, { active: true });
+    expect(findPageTab([{ id: 1, url: 'chrome://newtab/' }], page, false)).toBeUndefined();
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

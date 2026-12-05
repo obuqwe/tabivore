@@ -12,6 +12,7 @@ export interface IconEntry {
 export type IconCache = Record<string, IconEntry>;
 
 /** Sites kept at most; the least recently refreshed are dropped first. */
+export const ICON_CACHE_CHARS = 1_200_000;
 export const ICON_LIMIT = 400;
 /** An icon is fetched again only after this long. */
 export const ICON_REFRESH_MS = 30 * 24 * 3_600_000;
@@ -19,7 +20,7 @@ export const ICON_REFRESH_MS = 30 * 24 * 3_600_000;
 export const ICON_MAX_CHARS = 24_000;
 
 /** The key an address's icon is kept under: the domain, without "www.". '' for addresses that have no site. */
-export const iconKey = (url: string): string => (isStashableUrl(url) && !url.startsWith('file:') ? domainOf(url) : '');
+export const iconKey = (url: string): string => (isStashableUrl(url) && !/^file:/i.test(url) ? domainOf(url) : '');
 
 /** Does this site need its icon (again)? */
 export const needsIcon = (cache: IconCache, key: string, now: number): boolean =>
@@ -31,12 +32,15 @@ export function withIcons(cache: IconCache, found: [key: string, icon: string][]
   if (fresh.length === 0) return undefined;
   const next: IconCache = { ...cache };
   for (const [key, icon] of fresh) next[key] = { icon, at: now };
-  const keys = Object.keys(next);
-  if (keys.length > ICON_LIMIT) {
-    keys
-      .sort((a, b) => next[a]!.at - next[b]!.at)
-      .slice(0, keys.length - ICON_LIMIT)
-      .forEach((key) => delete next[key]);
+  let chars = 2;
+  let count = 0;
+  for (const [key, entry] of Object.entries(next).sort((a, b) => b[1].at - a[1].at)) {
+    const size = JSON.stringify([key, entry]).length;
+    if (count >= ICON_LIMIT || chars + size > ICON_CACHE_CHARS) delete next[key];
+    else {
+      count++;
+      chars += size;
+    }
   }
   return next;
 }
