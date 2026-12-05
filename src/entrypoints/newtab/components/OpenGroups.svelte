@@ -24,7 +24,9 @@
   async function refresh() {
     const mine = ++generation;
     try {
-      windowId ??= (await chrome.windows.getCurrent()).id;
+      const current = await chrome.windows.getCurrent();
+      if (mine !== generation) return;
+      windowId = current.id;
       if (windowId === undefined) return;
       // One query for the tabs of the window; the groups' sizes are counted from it.
       const [found, tabs] = await Promise.all([chrome.tabGroups.query({ windowId }), chrome.tabs.query({ windowId })]);
@@ -56,7 +58,7 @@
       [chrome.tabs.onRemoved, (_id: number, info: { windowId: number }) => here(info?.windowId) && soon()],
       // only a change of the group matters here: titles and loading states of tabs change all the time
       [chrome.tabs.onUpdated, (_id: number, change: { groupId?: number }, tab: chrome.tabs.Tab) => change.groupId !== undefined && here(tab.windowId) && soon()],
-      [chrome.tabs.onAttached, (_id: number, info: { newWindowId: number }) => here(info?.newWindowId) && soon()],
+      [chrome.tabs.onAttached, () => soon()],
       [chrome.tabs.onDetached, (_id: number, info: { oldWindowId: number }) => here(info?.oldWindowId) && soon()],
     ];
     for (const [event, listener] of listeners) event.addListener(listener);

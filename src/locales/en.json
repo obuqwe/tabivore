@@ -86,6 +86,9 @@
     "sectionData": "Data",
     "iconClick": "Clicking the toolbar icon stashes the tab",
     "iconClickHint": "On: one click puts the current tab on the shelf. Off: the icon opens these settings.",
+    "newTabShelf": "Show Tabivore on the new tab page",
+    "newTabShelfHint": "Off: new tabs show the browser’s own page; swiping and the shelf keep working. Open the shelf with the button below or from the toolbar icon’s right-click menu.",
+    "newTabShelfHintFirefox": "Off: new tabs open empty (Firefox does not let add-ons open its own new tab page); swiping and the shelf keep working. Open the shelf with the button below or from the toolbar icon’s right-click menu.",
     "closeAfterStash": "Close the tab after stashing",
     "closeAfterStashHint": "Frees the tab’s memory. Off by default: the tab stays open and only gets a mark on the shelf.",
     "syncGroups": "Keep saved groups up to date",
@@ -128,6 +131,7 @@
     "autoNever": "No backup yet",
     "autoNeedsAccess": "Paused: the browser asks for permission to write to this folder again.",
     "autoAllow": "Allow access",
+    "autoEveryVisit": "In the browser’s prompt, choose to allow on every visit: then it won’t ask again after a restart.",
     "autoError": "The last backup failed: $1",
     "autoNotice": "The daily backup is paused until you allow access to the folder “$1”."
   },

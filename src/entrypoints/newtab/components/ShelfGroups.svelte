@@ -36,6 +36,9 @@
   const searching = $derived(query.trim() !== '');
   const hasGroups = $derived(groups.value.length > 0);
   const shownGroups = $derived(pinnedFirst(groups.value.filter((group) => groupMatches(group, query))));
+  $effect(() => {
+    if (!hasGroups) query = '';
+  });
   const noMatches = $derived(searching && hasGroups && shownGroups.length === 0);
   // Nothing saved or open. The single full empty message lives in ShelfTabs, so this block shows its own
   // message only when the stashed-tabs block is hidden or when it holds tabs.

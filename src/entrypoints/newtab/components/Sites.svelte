@@ -5,6 +5,7 @@
   import { openOrSwitch } from '@/lib/open-page';
   import { onKeydown, stepItem } from '@/lib/reorder';
   import { describeSaveError, moveBefore, newId, removeMany, restoreRemoved, type Removed, type Site } from '@/lib/shelf';
+  import { onDragFinished } from '@/lib/drag';
   import { findDuplicate } from '@/lib/site-list';
   import { sitesItem, updateItem } from '@/lib/shelf-storage';
   import { notifyFailure, offerUndo, saveOrNotify } from '@/lib/undo.svelte';
@@ -54,8 +55,12 @@
       return;
     }
     if (removed.length === 0) return;
-    offerUndo(t('undo.removed'), () => updateItem(sitesItem, (list) => restoreRemoved(list, removed)));
+    offerUndo(t('undo.removed'), () => updateItem(sitesItem, (list) => restoreRemoved(list, removed, (current, item) => !!findDuplicate(current, item.id, item.url))));
   }
+
+  $effect(() => {
+    if (dragFrom !== null) return onDragFinished(() => (dragFrom = dropAt = null));
+  });
 
   function drop(event: DragEvent, id: string) {
     event.preventDefault();
@@ -122,6 +127,9 @@
           dropAt = site.id;
         }}
         ondrop={(e) => drop(e, site.id)}
+        ondragleave={(e) => {
+          if (dropAt === site.id && !e.currentTarget.contains(e.relatedTarget as Node | null)) dropAt = null;
+        }}
         ondragend={() => (dragFrom = dropAt = null)}
         use:onKeydown={(e) => moveKey(e, site.id)}
       >

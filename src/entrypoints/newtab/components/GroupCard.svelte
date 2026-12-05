@@ -274,7 +274,7 @@
         <div class="icons" id={showList ? undefined : panelId}>
           {#each group.tabs.slice(0, MAX_ICONS) as tab}
             <!-- Out of the tab order: the title button opens the list, which has the same links with their names. -->
-            <a href={tab.url} title={tab.title} tabindex="-1" aria-label={tab.title || domainOf(tab.url) || tab.url} onclick={(e) => openOrSwitch(e, tab.url)}><Favicon url={tab.url} title={tab.title} size={18} /></a>
+            <a href={tab.url} title={tab.title} tabindex="-1" aria-label={tab.title || domainOf(tab.url) || tab.url} onauxclick={(e) => openOrSwitch(e, tab.url)} onclick={(e) => openOrSwitch(e, tab.url)}><Favicon url={tab.url} title={tab.title} size={18} /></a>
           {/each}
           {#if hidden > 0}<span class="muted more">+{hidden}</span>{/if}
         </div>
@@ -297,7 +297,7 @@
               e.dataTransfer!.setData(linkSourceType(group.id), group.id);
             }}
           >
-            <a class="grow link" href={tab.url} draggable="false" onclick={(e) => openOrSwitch(e, tab.url)}>
+            <a class="grow link" href={tab.url} draggable="false" onauxclick={(e) => openOrSwitch(e, tab.url)} onclick={(e) => openOrSwitch(e, tab.url)}>
               <Favicon url={tab.url} title={tab.title} size={20} />
               <span class="grow">
                 <span class="ellipsis block">{@render marked(tab.title)}</span>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { followValue } from '@/lib/stored-core';
   import { onMount } from 'svelte';
   import { t } from '@/lib/t';
   import { openOwnPage } from '@/lib/own-page';
@@ -14,14 +15,11 @@
   let commands = $state<ShortcutRow[]>([]);
 
   onMount(() => {
-    void loadSettings()
-      .then((loaded) => (settings = loaded))
-      .catch(() => {}); // the page works with the defaults
     void chrome.commands
       .getAll()
       .then((all) => (commands = shortcutRows(all)))
       .catch(() => {}); // the page is shown without the keys
-    return watchSettings((next) => (settings = next));
+    return followValue({ getValue: loadSettings, watch: watchSettings }, (next) => (settings = next), () => {});
   });
 
   // Command descriptions in the page's language; the browser gives them in its own.
@@ -216,7 +214,7 @@
       <p>{t('welcome.copyText')} <kbd>{copyKey}</kbd></p>
       <label class="field">
         <small>{t('welcome.copyTry')}</small>
-        <input class="paste" type="text" value={pasted} onpaste={onPaste} placeholder={t('welcome.copyField')} spellcheck="false" />
+        <input class="paste" type="text" bind:value={pasted} onpaste={onPaste} placeholder={t('welcome.copyField')} spellcheck="false" />
       </label>
       <small class:ok={copyTried} aria-live="polite">{copyNote}</small>
     {:else}
@@ -294,6 +292,13 @@
   <section class="card" aria-labelledby="w-shelf">
     <h2 id="w-shelf">{t('welcome.shelfTitle')}</h2>
     <p>{t('welcome.shelfText')}</p>
+    <div class="settings">
+      <label class="switch">
+        <input type="checkbox" bind:checked={settings.showShelfOnNewTab} onchange={() => updateSettings({ showShelfOnNewTab: settings.showShelfOnNewTab })} />
+        <span>{t('options.newTabShelf')}</span>
+      </label>
+      <small>{import.meta.env.FIREFOX ? t('options.newTabShelfHintFirefox') : t('options.newTabShelfHint')}</small>
+    </div>
     <div class="row">
       <button class="primary" onclick={() => void openOwnPage('newtab')}>{t('welcome.openShelf')}</button>
       <button onclick={() => void chrome.runtime.openOptionsPage()}>{t('welcome.openSettings')}</button>

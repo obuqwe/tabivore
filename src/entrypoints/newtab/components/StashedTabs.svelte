@@ -81,6 +81,13 @@
 
   /** The addresses waiting for the user's yes: opening dozens of tabs at once is asked about first. */
   let confirmOpen = $state<string[] | null>(null);
+  $effect(() => {
+    void shown;
+    void chosen;
+    void query;
+    void selecting;
+    confirmOpen = null;
+  });
   let openBusy = $state(false);
 
   async function openMany(urls: string[], confirmed = false) {
@@ -114,7 +121,9 @@
   /** Entries whose quotes and notes are shown in full; the rest show a one-line preview. */
   let opened = $state<string[]>([]);
   /** The note being written: one annotation of a tab by position, or a new one ('new'). */
-  let editing = $state<{ id: string; at: number | 'new'; original: string; quote: string | undefined } | null>(null);
+  type Editing = { id: string; at: number | 'new'; original: string; quote: string | undefined };
+  let editing = $state<Editing | null>(null);
+  let saving = $state(false);
   let draft = $state('');
   let error = $state('');
   let linkEditing = $state<string | null>(null);
@@ -224,6 +233,12 @@
     if (!opened.includes(id)) opened = [...opened, id];
   }
 
+  /** Is this editor drawn: its tab is shown and the annotation it was opened on is still there? */
+  function isEditorShown(ed: Editing): boolean {
+    const tab = shown.find((x) => x.id === ed.id);
+    return !!tab && (ed.at === 'new' || ed.at < (tab.annotations?.length ?? 0));
+  }
+
   /**
    * Write the note. It goes to the annotation it was opened on (same quote) and nowhere else: when the tab
    * or the annotation is no longer there the text is not written, it stays in the editor with a message.
@@ -231,10 +246,17 @@
    */
   async function saveNote(): Promise<boolean> {
     const current = editing;
-    if (!current) return false;
+    if (!current || saving) return false;
+    saving = true;
     const text = draft;
     /** Open the editor again with the text: a click on another pencil meanwhile must not have taken it away. */
     const keep = (message: string): false => {
+      // An editor that cannot be drawn again would hold the text and the message out of sight: say it instead.
+      if (!isEditorShown(current)) {
+        if (editing === current) editing = null;
+        notifyFailure(message);
+        return false;
+      }
       editing = current;
       draft = text;
       error = message;
@@ -251,6 +273,13 @@
     } catch (e) {
       void logError('newtab', e);
       return keep(describeSaveError(e));
+    } finally {
+      saving = false;
+    }
+    if (outcome.status === 'missing') {
+      if (editing === current) editing = null;
+      notifyFailure(t('note.changed'));
+      return false;
     }
     if (outcome.status !== 'ok') return keep(t('note.changed'));
     // A click on another pencil may have opened a different editor meanwhile: leave that one open.
@@ -274,6 +303,15 @@
 
   $effect(() => {
     if (!editing) return;
+    if (!isEditorShown(editing)) {
+      // A save already on its way reports its own outcome: no second message for the same text.
+      if (unsaved() && !saving) {
+        if (tabs.value.some((tab) => tab.id === editing?.id)) void saveNote();
+        else notifyFailure(t('note.changed'));
+      }
+      editing = null;
+      return;
+    }
     const onDown = (event: PointerEvent) => {
       if (event.target instanceof Element && event.target.closest('.editor')) return;
       leaveEditor();
@@ -286,6 +324,7 @@
   let moving = $state<string | null>(null);
 
   $effect(() => {
+    if (!groups.value.length) moving = null;
     if (moving === null) return;
     const onDown = (event: PointerEvent) => {
       if (event.target instanceof Element && event.target.closest('.mover, [data-act="moveToGroup"]')) return;
@@ -311,9 +350,8 @@
   }
 
   /** Another annotation's open editor (and its text) is left alone; the one of this annotation closes. */
-  const dropAnnotation = (id: string, at: number) => {
-    editing = editingAfterRemoval(editing, id, at);
-    void deleteAnnotation(id, at);
+  const dropAnnotation = async (id: string, at: number, annotation: Annotation) => {
+    if (await deleteAnnotation(id, at, annotation)) editing = editingAfterRemoval(editing, id, at);
   };
 
   const isEditing = (id: string, at: number | 'new') => editing?.id === id && editing.at === at;
@@ -339,14 +377,17 @@
       aria-label={t('note.label')}
       onkeydown={(e) => {
         if (e.key === 'Escape') editing = null;
-        if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) void saveNote();
+        if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+          e.preventDefault();
+          if (!e.repeat) void saveNote();
+        }
       }}
     ></textarea>
     {#if error}<p class="error" role="alert">{error}</p>{/if}
     <div class="actions">
       <span class="muted">{t('stashed.counter', draft.length, NOTE_MAX, submitKeyLabel())}</span>
       <button onclick={() => (editing = null)}>{t('common.cancel')}</button>
-      <button class="primary" onclick={saveNote}>{t('common.save')}</button>
+      <button class="primary" disabled={saving} onclick={saveNote}>{t('common.save')}</button>
     </div>
   </div>
 {/snippet}
@@ -411,6 +452,9 @@
           dropAt = tab.id;
         }}
         ondrop={(e) => drop(e, tab.id)}
+        ondragleave={(e) => {
+          if (dropAt === tab.id && !e.currentTarget.contains(e.relatedTarget as Node | null)) dropAt = null;
+        }}
         ondragend={() => (dragFrom = dropAt = null)}
         use:onKeydown={(e) => moveKey(e, tab.id)}
       >
@@ -445,6 +489,7 @@
             class="grow link"
             data-act="open"
             href={tab.url}
+            onauxclick={(e) => { if (!selecting) void openOrSwitch(e, tab.url); }}
             draggable="false"
             onclick={(e) => {
               // While selecting, a click on the tab ticks it instead of opening it.
@@ -565,7 +610,7 @@
                 <button class="icon" data-act="editNote" aria-label={annotation.note ? t('entry.editNote', label(tab)) : t('entry.addNote', label(tab))} title={annotation.note ? t('stashed.editNote') : t('stashed.addNote')} onclick={() => edit(tab.id, at, annotation)}>
                   <Icon name="pencil" size={12} />
                 </button>
-                <button class="icon" data-act="removeAnnotation" aria-label={t('entry.removeAnnotation', label(tab))} title={t('stashed.removeAnnotation')} onclick={() => dropAnnotation(tab.id, at)}>
+                <button class="icon" data-act="removeAnnotation" aria-label={t('entry.removeAnnotation', label(tab))} title={t('stashed.removeAnnotation')} onclick={() => dropAnnotation(tab.id, at, annotation)}>
                   <Icon name="x" size={12} />
                 </button>
               </div>

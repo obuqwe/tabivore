@@ -32,7 +32,9 @@
   const title = $derived((root && rootTitle(node.id)) || node.title || t('common.untitled'));
 </script>
 
-{#if node.url}
+{#if (node as { type?: string }).type === 'separator'}
+  <hr />
+{:else if node.url}
   <BookmarkLink url={node.url} class="row bm-leaf">
     <Favicon url={node.url} title={node.title} size={16} />
     <span class="grow ellipsis">{node.title || node.url}</span>

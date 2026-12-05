@@ -86,6 +86,9 @@
     "sectionData": "数据",
     "iconClick": "点击工具栏图标即搁置标签页",
     "iconClickHint": "开启：点击一下就把当前标签页放到搁置架上。关闭：点击图标会打开这些设置。",
+    "newTabShelf": "在新标签页上显示 Tabivore",
+    "newTabShelfHint": "关闭：新标签页会打开浏览器自带的页面，滑动和搁置区照常可用。可以用下面的按钮或图标的右键菜单打开搁置区。",
+    "newTabShelfHintFirefox": "关闭：新标签页会打开空白页面（Firefox 不允许扩展打开它自带的新标签页），滑动和搁置区照常可用。可以用下面的按钮或图标的右键菜单打开搁置区。",
     "closeAfterStash": "搁置后关闭标签页",
     "closeAfterStashHint": "可释放标签页占用的内存。默认关闭：标签页保持打开，搁置架上只会多出一条记录。",
     "syncGroups": "自动更新已保存的分组",
@@ -128,6 +131,7 @@
     "autoNever": "还没有备份",
     "autoNeedsAccess": "已暂停：浏览器需要你再次允许写入此文件夹。",
     "autoAllow": "允许访问",
+    "autoEveryVisit": "在浏览器的提示中选择每次访问时都允许，重启后就不会再次询问。",
     "autoError": "上次备份失败：$1",
     "autoNotice": "每日备份已暂停，请允许访问文件夹“$1”。"
   },

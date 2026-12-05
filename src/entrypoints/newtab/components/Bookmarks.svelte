@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { saveOrNotify } from '@/lib/undo.svelte';
   import { t } from '@/lib/t';
   import { domainOf } from '@/lib/shelf';
   import { bookmarkBarId } from '@/lib/bookmark-roots';
@@ -79,7 +80,7 @@
   });
 
   function toggle(id: string) {
-    void updateItem(bookmarkOpenItem, (ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
+    void saveOrNotify(() => updateItem(bookmarkOpenItem, (ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id])));
   }
 </script>
 

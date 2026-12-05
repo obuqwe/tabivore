@@ -62,7 +62,16 @@
     return () => clearTimeout(timer);
   });
 
+  function clearSuggestions() {
+    searchId++;
+    suggestions = [];
+    active = -1;
+  }
+
   function onAddressInput() {
+    titleId++;
+    searchId++;
+    knownTitle = undefined;
     error = '';
     clearTimeout(timer);
     timer = setTimeout(() => {
@@ -82,7 +91,7 @@
     const text = url.trim().replace(/^[a-z][a-z0-9+.-]*:\/\//i, '');
     const id = ++searchId;
     if (!access || text.length < 2) {
-      suggestions = [];
+      clearSuggestions();
       return;
     }
     // the permission may have been taken back since the dialog opened: then the history is simply not there
@@ -101,10 +110,10 @@
   }
 
   function pick(suggestion: HistorySuggestion) {
+    titleId++;
     url = suggestion.url;
     if (!title.trim()) title = suggestion.title;
-    suggestions = [];
-    active = -1;
+    clearSuggestions();
     error = '';
     knownTitle = undefined;
   }
@@ -122,7 +131,7 @@
       pick(suggestions[active]!);
     } else if (event.key === 'Escape') {
       event.preventDefault(); // close the list, not the dialog
-      suggestions = [];
+      clearSuggestions();
     }
   }
 
@@ -169,14 +178,14 @@
           bind:value={url}
           oninput={onAddressInput}
           onkeydown={onAddressKeydown}
-          onblur={() => (suggestions = [])}
+          onblur={clearSuggestions}
           placeholder="github.com"
           autocomplete="off"
           role="combobox"
           aria-expanded={suggestions.length > 0}
           aria-controls="site-suggestions"
           aria-autocomplete="list"
-          aria-activedescendant={active >= 0 ? `site-suggestion-${active}` : undefined}
+          aria-activedescendant={suggestions.length > 0 && active >= 0 ? `site-suggestion-${active}` : undefined}
         />
         {#if suggestions.length > 0}
           <!-- mousedown keeps the focus in the input, so a click picks before the list closes -->

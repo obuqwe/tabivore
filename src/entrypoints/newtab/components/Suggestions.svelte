@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { saveOrNotify } from '@/lib/undo.svelte';
   import { t } from '@/lib/t';
   import { newId, shortTitle, suggestSites, type Site, type Suggestion, type TopSite } from '@/lib/shelf';
   import { addSuggested, dismissHost, tileFromTopSite } from '@/lib/site-list';
@@ -36,10 +37,10 @@
   function add(site: Suggestion) {
     // the origin of the visited page, not the page itself; checked against the stored list, so a double click adds one tile
     const tile = tileFromTopSite(site, shortTitle(site.title, site.url), newId());
-    if (tile) void updateItem(sitesItem, (list) => addSuggested(list, tile));
+    if (tile) void saveOrNotify(() => updateItem(sitesItem, (list) => addSuggested(list, tile)));
   }
 
-  const dismiss = (site: Suggestion) => void updateItem(dismissedSuggestionsItem, (hosts) => dismissHost(hosts, site.host));
+  const dismiss = (site: Suggestion) => void saveOrNotify(() => updateItem(dismissedSuggestionsItem, (hosts) => dismissHost(hosts, site.host)));
 </script>
 
 {#if suggestions.length > 0}

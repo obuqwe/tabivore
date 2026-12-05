@@ -86,6 +86,9 @@
     "sectionData": "Données",
     "iconClick": "Un clic sur l’icône de la barre met l’onglet de côté",
     "iconClickHint": "Activé : un clic place l’onglet actuel sur l’étagère. Désactivé : l’icône ouvre ces réglages.",
+    "newTabShelf": "Afficher Tabivore dans le nouvel onglet",
+    "newTabShelfHint": "Désactivé : les nouveaux onglets affichent la page du navigateur ; le geste et l’étagère continuent de fonctionner. Ouvrez l’étagère avec le bouton ci-dessous ou depuis le menu du clic droit sur l’icône.",
+    "newTabShelfHintFirefox": "Désactivé : les nouveaux onglets s’ouvrent vides (Firefox ne permet pas aux modules d’ouvrir son propre nouvel onglet) ; le geste et l’étagère continuent de fonctionner. Ouvrez l’étagère avec le bouton ci-dessous ou depuis le menu du clic droit sur l’icône.",
     "closeAfterStash": "Fermer l’onglet après l’avoir mis de côté",
     "closeAfterStashHint": "Libère la mémoire de l’onglet. Désactivé par défaut : l’onglet reste ouvert et une entrée apparaît sur l’étagère.",
     "syncGroups": "Garder les groupes enregistrés à jour",
@@ -128,6 +131,7 @@
     "autoNever": "Aucune sauvegarde pour l’instant",
     "autoNeedsAccess": "En pause : le navigateur demande à nouveau l’autorisation d’écrire dans ce dossier.",
     "autoAllow": "Autoriser l’accès",
+    "autoEveryVisit": "Dans la fenêtre du navigateur, choisissez d’autoriser à chaque visite : il ne redemandera plus après un redémarrage.",
     "autoError": "La dernière sauvegarde a échoué : $1",
     "autoNotice": "La sauvegarde quotidienne est en pause jusqu’à ce que vous autorisiez l’accès au dossier « $1 »."
   },

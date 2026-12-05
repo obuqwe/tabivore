@@ -79,6 +79,9 @@
   const searching = $derived(query.trim() !== '');
   const hasTabs = $derived(tabs.value.length > 0);
   const shownTabs = $derived(tabs.value.filter((tab) => tabMatches(tab, query)));
+  $effect(() => {
+    if (!hasTabs) query = '';
+  });
   const noMatches = $derived(searching && hasTabs && shownTabs.length === 0);
   const noTabs = $derived(tabs.ready && !hasTabs && groups.value.length > 0);
   const isEmpty = $derived(groups.ready && tabs.ready && groups.value.length === 0 && tabs.value.length === 0);

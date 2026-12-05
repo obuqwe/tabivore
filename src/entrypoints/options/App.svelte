@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { followValue } from '@/lib/stored-core';
   import { onMount } from 'svelte';
   import { archiveAfterOptions, describeSaveError, formatBytes, formatSavedAt } from '@/lib/shelf';
   import { LANGUAGES, t } from '@/lib/t';
@@ -7,13 +8,13 @@
   import { clearGestureLog } from '@/lib/gesture-log';
   import { FEEDBACK_URL, collectReport, downloadReport } from '@/lib/feedback';
   import { applyImport, downloadBackup, parseBackupFile, readAll, type ImportMode } from '@/lib/backup-io';
-  import { autoBackupItem, canPickBackupFolder, chooseBackupFolder, DEFAULT_AUTO_BACKUP, disableAutoBackup, restoreBackupAccess, runAutoBackup } from '@/lib/auto-backup';
+  import { autoBackupItem, canPickBackupFolder, chooseBackupFolder, DEFAULT_AUTO_BACKUP, disableAutoBackup, restoreBackupAccess, resumeAutoBackupIfAllowed, runAutoBackup } from '@/lib/auto-backup';
   import { stored } from '@/lib/stored.svelte';
   import { normalizeHosts } from '@/lib/excluded-hosts';
   import { shortcutRows, type ShortcutRow } from '@/lib/shortcuts';
   import { canOpenShortcuts, openShortcutsPage } from '@/lib/shortcuts-page';
   import { suggestionsEnabledItem } from '@/lib/suggestions-pref';
-  import { DEFAULT_SETTINGS, STORAGE_SOFT_LIMIT, loadSettings, updateSettings, type Settings } from '@/lib/storage';
+  import { DEFAULT_SETTINGS, STORAGE_SOFT_LIMIT, loadSettings, updateSettings, watchSettings, type Settings } from '@/lib/storage';
   import { localBytesInUse } from '@/lib/storage-bytes';
   import SiteAccessNotice from '@/lib/ui/SiteAccessNotice.svelte';
   import { cleanDensity } from '@/lib/density';
@@ -45,16 +46,21 @@
   const stashShortcutMissing = $derived(shortcuts.length > 0 && !shortcuts.find((c) => c.name === 'stash-tab')?.shortcut);
   let suggestTopSites = $state(true);
   const auto = stored(autoBackupItem, DEFAULT_AUTO_BACKUP);
+  let autoBusy = $state(false);
   let autoNote = $state('');
 
   /** Every action of the automatic backup is a click: the browser needs a user gesture for the folder. */
   async function autoAction(run: () => Promise<unknown>) {
+    if (autoBusy) return;
+    autoBusy = true;
     autoNote = '';
     try {
       await run();
     } catch (error) {
       void logError('options', error);
       autoNote = t('backup.autoError', describeSaveError(error));
+    } finally {
+      autoBusy = false;
     }
   }
   /** Limit of an imported file: a backup of tens of thousands of tabs is a few megabytes. */
@@ -62,23 +68,25 @@
 
   // Every source is read on its own, and the page is shown whatever fails: a missing number or list must not leave it empty.
   /** Show the stored settings. Also after an import replaced them: the form must not save the old values back. */
-  async function showStoredSettings() {
-    const next = await loadSettings();
+  function showStoredSettings(next: Settings) {
+    if (!ready || next.excludedHosts.join('\n') !== settings.excludedHosts.join('\n')) {
+      clearTimeout(hostsTimer);
+      hostsTimer = undefined;
+      hostsText = next.excludedHosts.join('\n');
+    }
     next.shelfDensity = cleanDensity(next.shelfDensity);
     next.theme = resolveThemePref(next.theme);
     settings = next;
-    clearTimeout(hostsTimer); // a pending save of the old list would undo the import
-    hostsTimer = undefined;
-    hostsText = settings.excludedHosts.join('\n');
   }
-  onMount(async () => {
-    try {
-      await showStoredSettings();
-    } catch (error) {
-      void logError('options', error);
-    } finally {
-      ready = true;
-    }
+  onMount(() => {
+    void loadDetails();
+    return followValue({ getValue: loadSettings, watch: watchSettings }, showStoredSettings,
+      () => (ready = true), (error) => void logError('options', error));
+  });
+
+  async function loadDetails() {
+    // The access may be back already (kept "on every visit"): then the stale request is not shown.
+    if (canPickBackupFolder()) void resumeAutoBackupIfAllowed().catch((error) => logError('options', error));
     used = await localBytesInUse().catch(() => 0);
     suggestTopSites = await suggestionsEnabledItem.getValue().catch(() => true);
     void refreshReport().catch(() => {});
@@ -86,7 +94,7 @@
       .getAll()
       .then(shortcutRows)
       .catch(() => []);
-  });
+  }
 
   let report_text = $state('');
   let errorCount = $state(0);
@@ -100,19 +108,32 @@
   const saveSuggestions = () => suggestionsEnabledItem.setValue(suggestTopSites);
 
   async function copyReport(note: string) {
-    await refreshReport();
-    await navigator.clipboard.writeText(report_text);
-    feedbackNote = note;
+    try {
+      await refreshReport();
+      await navigator.clipboard.writeText(report_text);
+      feedbackNote = note;
+    } catch (error) {
+      feedbackNote = describeSaveError(error);
+    }
   }
 
   async function sendReport() {
     await copyReport(t('feedback.sendHint'));
-    void chrome.tabs.create({ url: FEEDBACK_URL });
+    try {
+      await chrome.tabs.create({ url: FEEDBACK_URL });
+    } catch (error) {
+      feedbackNote = describeSaveError(error);
+    }
   }
 
   async function saveReport() {
-    await refreshReport();
-    downloadReport(report_text);
+    feedbackNote = ''; // a message from an earlier action must not stand for this one
+    try {
+      await refreshReport();
+      downloadReport(report_text);
+    } catch (error) {
+      feedbackNote = describeSaveError(error);
+    }
   }
 
   async function clearLog() {
@@ -126,8 +147,7 @@
     // what was pasted may be an address: keep the host name, lower case, without www and repeats
     settings.excludedHosts = normalizeHosts(hostsText.split('\n'));
     if (rewrite) hostsText = settings.excludedHosts.join('\n');
-    const { enabled, threshold, invertDirection, excludedHosts } = $state.snapshot(settings);
-    await updateSettings({ enabled, threshold, invertDirection, excludedHosts });
+    await updateSettings({ excludedHosts: [...settings.excludedHosts] });
   }
 
   /** The sites field saves a short pause after the last key, and at once when it loses focus. */
@@ -220,7 +240,6 @@
       if (backupFirst) await downloadBackup();
       await applyImport(data, mode);
       report = { text: mode === 'merge' ? t('backup.doneMerge') : t('backup.doneReplace'), failed: false };
-      if (mode === 'replace') await showStoredSettings().catch((error) => logError('options', error));
       used = await localBytesInUse();
     } catch (error) {
       void logError('options', error);
@@ -279,19 +298,28 @@
     <section class="card">
       <h2>{t('options.sectionSwipe')}</h2>
       <label class="switch">
-        <input type="checkbox" bind:checked={settings.enabled} onchange={() => void save()} />
+        <input type="checkbox" checked={settings.enabled} onchange={(e) => void updateSettings({ enabled: e.currentTarget.checked })} />
         <span>{t('options.swipeClose')}</span>
       </label>
 
       <label class="field">
         <span>{t('options.threshold', settings.threshold)}</span>
-        <input type="range" min="60" max="500" step="10" bind:value={settings.threshold} onchange={() => void save()} />
+        <!-- The label follows the drag; storage is written once, on release. -->
+        <input
+          type="range"
+          min="60"
+          max="500"
+          step="10"
+          value={settings.threshold}
+          oninput={(e) => (settings.threshold = e.currentTarget.valueAsNumber)}
+          onchange={(e) => void updateSettings({ threshold: e.currentTarget.valueAsNumber })}
+        />
         <small>{t('options.thresholdHint')}</small>
       </label>
 
       <div class="field">
         <label class="switch">
-          <input type="checkbox" bind:checked={settings.invertDirection} onchange={() => void save()} />
+          <input type="checkbox" checked={settings.invertDirection} onchange={(e) => void updateSettings({ invertDirection: e.currentTarget.checked })} />
           <span>{t('options.invert')}</span>
         </label>
         <small>{t('options.invertHint')}</small>
@@ -312,6 +340,17 @@
 
     <section class="card">
       <h2>{t('options.sectionShelf')}</h2>
+      <div class="field">
+        <label class="switch">
+          <input
+            type="checkbox"
+            bind:checked={settings.showShelfOnNewTab}
+            onchange={() => updateSettings({ showShelfOnNewTab: settings.showShelfOnNewTab })}
+          />
+          <span>{t('options.newTabShelf')}</span>
+        </label>
+        <small>{import.meta.env.FIREFOX ? t('options.newTabShelfHintFirefox') : t('options.newTabShelfHint')}</small>
+      </div>
       <div class="field">
         <div><button onclick={() => void openOwnPage('newtab')}>{t('options.openShelf')}</button></div>
         <small>{t('options.openShelfHint')}</small>
@@ -483,6 +522,7 @@
             <label class="switch">
               <input
                 type="checkbox"
+                aria-label={`${t('layout.show')}: ${name}`}
                 checked={!block.hidden}
                 onchange={(event) => void editLayout((current) => toggleBlock(current, block.id, !event.currentTarget.checked))}
               />
@@ -491,6 +531,7 @@
             <label class="row layout-place">
               <span class="visually-hidden">{t('layout.place')}</span>
               <select
+                aria-label={`${t('layout.place')}: ${name}`}
                 value={String(place)}
                 onchange={(event) => void editLayout((current) => placeBlock(current, block.id, parsePlace(event.currentTarget.value)))}
               >
@@ -544,7 +585,7 @@
         <h3 class="sub">{t('backup.title')}</h3>
         <small>{t('backup.hint')}</small>
         <div class="row">
-          <button onclick={() => void downloadBackup()}>{t('backup.export')}</button>
+          <button onclick={() => downloadBackup().catch((error) => { report = { text: t('backup.failed', describeSaveError(error)), failed: true }; })}>{t('backup.export')}</button>
           <button onclick={() => fileInput?.click()}>{t('backup.import')}</button>
           <input bind:this={fileInput} type="file" accept=".json,application/json" hidden onchange={chooseFile} />
         </div>
@@ -584,21 +625,22 @@
           <span>{auto.value.lastAt ? t('backup.autoLast', formatSavedAt(auto.value.lastAt)) : t('backup.autoNever')}</span>
           {#if auto.value.status === 'needs-access'}
             <p class="report failed" role="alert">{t('backup.autoNeedsAccess')}</p>
+            <small>{t('backup.autoEveryVisit')}</small>
           {:else if auto.value.status === 'error'}
             <p class="report failed" role="alert">{t('backup.autoError', auto.value.error ?? '')}</p>
           {/if}
           <div class="row">
             {#if auto.value.status === 'needs-access'}
-              <button class="primary" onclick={() => autoAction(restoreBackupAccess)}>{t('backup.autoAllow')}</button>
+              <button class="primary" disabled={autoBusy} onclick={() => autoAction(restoreBackupAccess)}>{t('backup.autoAllow')}</button>
             {:else}
-              <button onclick={() => autoAction(() => runAutoBackup({ force: true }))}>{t('backup.autoNow')}</button>
+              <button disabled={autoBusy} onclick={() => autoAction(() => runAutoBackup({ force: true }))}>{t('backup.autoNow')}</button>
             {/if}
-            <button onclick={() => autoAction(chooseBackupFolder)}>{t('backup.autoChange')}</button>
-            <button onclick={() => autoAction(disableAutoBackup)}>{t('backup.autoOff')}</button>
+            <button disabled={autoBusy} onclick={() => autoAction(chooseBackupFolder)}>{t('backup.autoChange')}</button>
+            <button disabled={autoBusy} onclick={() => autoAction(disableAutoBackup)}>{t('backup.autoOff')}</button>
           </div>
         {:else}
           <div class="row">
-            <button onclick={() => autoAction(chooseBackupFolder)}>{t('backup.autoChoose')}</button>
+            <button disabled={autoBusy} onclick={() => autoAction(chooseBackupFolder)}>{t('backup.autoChoose')}</button>
           </div>
         {/if}
         {#if autoNote}<p class="report failed" role="alert">{autoNote}</p>{/if}

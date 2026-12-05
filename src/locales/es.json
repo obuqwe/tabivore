@@ -86,6 +86,9 @@
     "sectionData": "Datos",
     "iconClick": "Un clic en el icono de la barra aparta la pestaña",
     "iconClickHint": "Activado: un clic pone la pestaña actual en el estante. Desactivado: el icono abre estos ajustes.",
+    "newTabShelf": "Mostrar Tabivore en la pestaña nueva",
+    "newTabShelfHint": "Desactivado: las pestañas nuevas muestran la página del propio navegador; el gesto y el estante siguen funcionando. Abre el estante con el botón de abajo o desde el menú de clic derecho del icono.",
+    "newTabShelfHintFirefox": "Desactivado: las pestañas nuevas se abren vacías (Firefox no permite que los complementos abran su propia pestaña nueva); el gesto y el estante siguen funcionando. Abre el estante con el botón de abajo o desde el menú de clic derecho del icono.",
     "closeAfterStash": "Cerrar la pestaña después de apartarla",
     "closeAfterStashHint": "Libera la memoria de la pestaña. Desactivado por defecto: la pestaña sigue abierta y solo queda una entrada en el estante.",
     "syncGroups": "Mantener al día los grupos guardados",
@@ -128,6 +131,7 @@
     "autoNever": "Aún no hay copias",
     "autoNeedsAccess": "En pausa: el navegador vuelve a pedir permiso para escribir en esta carpeta.",
     "autoAllow": "Permitir acceso",
+    "autoEveryVisit": "En el aviso del navegador, elige permitir en cada visita: así no volverá a preguntar tras reiniciarlo.",
     "autoError": "La última copia falló: $1",
     "autoNotice": "La copia diaria está en pausa hasta que permitas el acceso a la carpeta «$1»."
   },
