@@ -3,6 +3,7 @@
   "description": "Swipe back closes a link-opened tab + a new tab page with a shelf for stashed tabs, quotes and notes",
   "private": true,
   "version": "0.1.6",
+  "license": "MPL-2.0",
   "type": "module",
   "scripts": {
     "dev": "wxt",

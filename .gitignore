@@ -48,3 +48,7 @@ promo-video
 PRIVACY_POLICY.md
 STORE_LISTING.md
 AMO_LISTING.md
+
+# Local agent configuration and working archives
+.agents/
+.welcome-src.tgz

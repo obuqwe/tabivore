@@ -38,3 +38,11 @@ npm run check          # svelte-check and TypeScript
 - `src/locales/`: translations, turned into `_locales/*/messages.json` at build time.
 - `public/`: icons and fonts copied as they are (fonts: Nunito Sans, SIL Open Font License, see `public/fonts/OFL.txt`).
 - `wxt.config.ts`: build settings and the manifest for each browser.
+
+## Public repository
+
+The maintained source is [obuqwe/tabivore](https://github.com/obuqwe/tabivore) on `main`.
+The public history starts from the original development commits through 0.1.6 with
+local author addresses replaced by the GitHub no-reply address and private store
+drafts omitted. The extension sources at the point of import match the local 0.1.6 tree.
+Changes to the public branch go through the checks in [GitHub Actions](.github/workflows/checks.yml).
