@@ -34,6 +34,9 @@
     "atEnd": "$1 : déjà en dernier"
   },
   "menu": {
+    "addToGroup": "Ajouter l’onglet à un groupe",
+    "openGroup": "Ouvert · $1",
+    "shelfGroup": "Étagère · $1",
     "stashTab": "Mettre l’onglet de côté",
     "stashQuote": "Mettre de côté avec une citation…",
     "stashLink": "Mettre le lien de côté",
@@ -224,6 +227,9 @@
     "noTabs": "Les onglets, citations et notes mis de côté apparaîtront ici."
   },
   "group": {
+    "chooseMode": "Si Chrome a enregistré ce groupe, ouvrez-le depuis la barre de favoris. Créer un groupe en fera une copie.",
+    "asTabs": "Ouvrir sans grouper",
+    "asNew": "Créer un groupe",
     "name": "Nom du groupe",
     "rename": "Renommer le groupe",
     "delete": "Supprimer le groupe",

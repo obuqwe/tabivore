@@ -1,5 +1,5 @@
-import { isUiMessage, type BackgroundMessage, type CommandResult, type ContentMessage, type QueryClosableResponse, type SwipeCloseResponse, type UiMessage } from '@/lib/messages';
-import { createMenus, applyPrefs } from '@/lib/menus';
+import { GROUP_MENU, isUiMessage, type BackgroundMessage, type CommandResult, type ContentMessage, type QueryClosableResponse, type SwipeCloseResponse, type UiMessage } from '@/lib/messages';
+import { createMenus, applyPrefs, watchMenus } from '@/lib/menus';
 import { isOwnPage } from '@/lib/sender';
 import { colorSchemeFor } from '@/lib/color-scheme';
 import { installErrorLogging, logError } from '@/lib/error-log';
@@ -89,7 +89,7 @@ async function runUiCommand(message: UiMessage, incognito = false): Promise<Comm
       case 'stash-group':
         return stash.stashGroup(message.groupId, message.closeTab);
       case 'restore-group':
-        return stash.restoreGroup(message.id);
+        return stash.restoreGroup(message.id, message.mode ?? (import.meta.env.FIREFOX ? 'group' : 'ask'));
       case 'stash-link':
         return stash.stashLink(message.url, message.title, incognito);
     }
@@ -226,7 +226,12 @@ export default defineBackground(() => {
     void stash.syncArchiveAlarm().catch((error) => logError('background', error));
   });
   void loadSettings().then(applyPrefs).catch((error) => logError('background', error));
+  watchMenus();
   chrome.contextMenus.onClicked.addListener(async (info, tab) => {
+    if (typeof info.menuItemId === 'string' && info.menuItemId.startsWith(GROUP_MENU) && tab?.id !== undefined) {
+      await stash.addToGroup(tab.id, info.menuItemId.slice(GROUP_MENU.length));
+      return;
+    }
     if (info.menuItemId === 'stash-tab' && tab?.id !== undefined) void stash.stashTab(tab.id);
     if (info.menuItemId === 'open-shelf') void openOwnPage('newtab', tab?.incognito).catch((error) => logError('background', error));
     if (info.menuItemId === 'stash-tab-keep' && tab?.id !== undefined) void stash.stashTab(tab.id, {}, false);

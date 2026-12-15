@@ -31,7 +31,7 @@ vi.mock('../src/lib/error-log', () => ({ logError: async () => {} }));
 vi.mock('../src/lib/site-icons', () => ({ rememberTabIcons: async () => {} }));
 vi.mock('../src/lib/motion', () => ({ closeDelayAfterStash: () => 0 }));
 
-import { restoreGroup, stashGroup, syncLiveGroups } from '../src/lib/stash';
+import { addToGroup, restoreGroup, stashGroup, syncLiveGroups } from '../src/lib/stash';
 
 const saved: StashedGroup = {
   id: 'g1',
@@ -298,4 +298,65 @@ it('keeps the full mixed file group on Firefox after restoring the web tabs and 
   } finally {
     vi.unstubAllEnvs();
   }
+});
+
+describe('opening a card from Chrome or the shelf', () => {
+  const group = { id: 8, windowId: 1, title: 'Work', color: 'blue' };
+  const tabs = ['a', 'b', 'c'].map((name, id) => ({ id: id + 1, windowId: 1, url: 'https://' + name + '.example/' }));
+  beforeEach(() => {
+    db.groups = [{ ...saved, pinned: true, tabs: [saved.tabs[0], saved.tabs[2]] }];
+    c.tabGroups.get.mockResolvedValue(group);
+    c.tabGroups.query.mockResolvedValue([group]);
+    c.tabs.query.mockImplementation(async ({ groupId }) => groupId === group.id ? tabs : []);
+  });
+
+  it('finds a native reopen before sync and updates the same pinned card', async () => {
+    expect(await restoreGroup('g1', 'ask')).toEqual({ ok: true });
+    expect(c.tabs.create).not.toHaveBeenCalled();
+    expect(c.tabs.update).toHaveBeenCalledWith(1, { active: true });
+    expect(db.live).toEqual({ g1: 8 });
+    db.live = { g1: 7 }; // Chrome has already closed the old group
+    await stashGroup(8, false);
+    expect(db.groups).toHaveLength(1);
+    expect(db.groups[0]).toMatchObject({ id: 'g1', pinned: true });
+    expect((db.groups[0] as StashedGroup).tabs).toHaveLength(3);
+  });
+
+  it('does not auto-link two equally matching native copies', async () => {
+    c.tabGroups.query.mockResolvedValue([group, { ...group, id: 9 }]);
+    c.tabs.query.mockResolvedValue(tabs);
+    await syncLiveGroups();
+    expect(db.live).toEqual({});
+    expect(await restoreGroup('g1', 'ask')).toMatchObject({ chooseGroupMode: true });
+    expect(c.tabs.group).not.toHaveBeenCalled();
+  });
+
+  it('does not silently recreate a closed group or match a name alone', async () => {
+    c.tabs.query.mockResolvedValue([tabs[2]]);
+    expect(await restoreGroup('g1', 'ask')).toMatchObject({ chooseGroupMode: true });
+    expect(c.tabs.create).not.toHaveBeenCalled();
+    expect(await restoreGroup('g1', 'tabs')).toEqual({ ok: true });
+    expect(c.tabs.create).toHaveBeenCalledTimes(2);
+    expect(c.tabs.group).not.toHaveBeenCalled();
+  });
+
+  it('adds a URL once to a closed shelf group without opening or closing tabs', async () => {
+    c.tabGroups.query.mockResolvedValue([]);
+    c.tabs.get.mockResolvedValue(tabs[2]);
+    for (let i = 0; i < 2; i++) expect(await addToGroup(3, 'saved:g1')).toEqual({ ok: true });
+    expect((db.groups[0] as StashedGroup).tabs).toHaveLength(3);
+    expect(c.tabs.group).not.toHaveBeenCalled();
+    expect(c.tabs.create).not.toHaveBeenCalled();
+    expect(c.tabs.remove).not.toHaveBeenCalled();
+  });
+
+  it('targets the clicked tab and existing group, and rejects private tabs', async () => {
+    db.live = { g1: 8 };
+    c.tabs.get.mockResolvedValueOnce({ ...tabs[2], incognito: true }).mockResolvedValue(tabs[2]);
+    expect((await addToGroup(3, 'live:8')).ok).toBe(false);
+    expect(c.tabs.group).not.toHaveBeenCalled();
+    expect(await addToGroup(3, 'live:8')).toEqual({ ok: true });
+    expect(c.tabs.group).toHaveBeenCalledWith({ groupId: 8, tabIds: [3] });
+    expect((db.groups[0] as StashedGroup).tabs).toHaveLength(3);
+  });
 });

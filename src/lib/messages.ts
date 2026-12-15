@@ -58,6 +58,7 @@ export type BackgroundMessage =
 
 export interface CommandResult {
   ok: boolean;
+  chooseGroupMode?: boolean;
   /** Short, user-facing reason when `ok` is false. */
   error?: string;
 }
@@ -68,9 +69,12 @@ export type UiMessage =
   | { type: 'stash-tab'; tabId?: number; closeTab?: boolean }
   /** Defaults to the group of the active tab. `closeTab` overrides "close after stashing" once. */
   | { type: 'stash-group'; groupId?: number; closeTab?: boolean }
-  | { type: 'restore-group'; id: string }
+  | { type: 'restore-group'; id: string; mode?: 'tabs' | 'group' }
   | { type: 'stash-link'; url: string; title?: string };
 
 const UI_TYPES: readonly string[] = ['stash-tab', 'stash-group', 'restore-group', 'stash-link'];
 
 export const isUiMessage = (message: { type: string }): message is UiMessage => UI_TYPES.includes(message.type);
+
+/** Context-menu child ids carry either a live group id or a saved card id. */
+export const GROUP_MENU = 'add-to-group:';

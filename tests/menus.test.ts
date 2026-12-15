@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+vi.mock('../src/lib/group-menu', () => ({ groupChoices: async () => [{ id: 'add-to-group:saved:g1', title: 'Work' }] }));
+vi.mock('../src/lib/error-log', () => ({ logError: vi.fn() }));
 vi.mock('../src/lib/locale-prefs', () => ({ ensureLocale: async () => {} }));
 const syncActionTitle = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock('../src/lib/action', () => ({ syncActionTitle }));
@@ -7,11 +9,13 @@ vi.mock('../src/lib/action', () => ({ syncActionTitle }));
 import { applyPrefs, createMenus } from '../src/lib/menus';
 
 let ids: string[];
+let registered: chrome.contextMenus.CreateProperties[];
 let session: Record<string, unknown>;
 let removeAllCalls: number;
 
 beforeEach(() => {
   ids = [];
+  registered = [];
   session = {};
   removeAllCalls = 0;
   syncActionTitle.mockClear();
@@ -23,8 +27,9 @@ beforeEach(() => {
         await new Promise((r) => setTimeout(r, 5));
         ids = [];
       },
-      create: (props: { id: string }, cb: () => void) => {
+      create: (props: chrome.contextMenus.CreateProperties & { id: string }, cb: () => void) => {
         if (ids.includes(props.id)) throw new Error(`Cannot create item with duplicate id ${props.id}`);
+        registered.push(props);
         ids.push(props.id);
         setTimeout(cb, 1);
         return props.id;
@@ -72,4 +77,16 @@ describe('applyPrefs', () => {
     expect(syncActionTitle).toHaveBeenCalledTimes(2);
     expect(session.shownPrefs).toEqual({ language: 'ru', icon: false });
   });
+});
+
+it('adds group choices on pages and only requests tab menus where supported', async () => {
+  await createMenus();
+  const choice = () => registered.find((item) => item.id === 'add-to-group:saved:g1');
+  expect(choice()?.contexts).toContain('page');
+  expect(choice()?.contexts).not.toContain('tab');
+  registered = [];
+  Object.assign(chrome.contextMenus, { ContextType: { TAB: 'tab' } });
+  await createMenus();
+  expect(choice()?.contexts).toContain('tab');
+  expect(choice()?.parentId).toBe('add-to-group');
 });

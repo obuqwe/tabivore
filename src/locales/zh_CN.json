@@ -34,6 +34,9 @@
     "atEnd": "$1：已在最后"
   },
   "menu": {
+    "addToGroup": "将标签页添加到组",
+    "openGroup": "已打开 · $1",
+    "shelfGroup": "暂存架 · $1",
     "stashTab": "搁置标签页",
     "stashQuote": "带引用搁置…",
     "stashLink": "搁置链接",
@@ -224,6 +227,9 @@
     "noTabs": "搁置的标签页、摘录和备注将显示在这里。"
   },
   "group": {
+    "chooseMode": "如果 Chrome 已保存此组，请从书签栏打开。新建组会产生副本。",
+    "asTabs": "不分组打开",
+    "asNew": "新建组",
     "name": "分组名称",
     "rename": "重命名分组",
     "delete": "删除分组",

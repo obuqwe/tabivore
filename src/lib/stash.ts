@@ -8,6 +8,7 @@ import {
   cleanAnnotation,
   describeSaveError,
   isGroupColor,
+  isSamePage,
   isStashableUrl,
   linkTitle,
   newId,
@@ -245,6 +246,77 @@ export function stashLink(url: string, title?: string, fromIncognito = false): P
   });
 }
 
+function completeMatch(snapshot: GroupSnapshot, saved: StashedGroup[], excluded: Set<string>) {
+  const id = findSavedGroup(snapshot, saved, excluded);
+  if (!id) return;
+  const addresses = new Set(snapshot.tabs.map((tab) => tab.url));
+  return saved.find((card) => card.id === id && card.tabs.every((tab) => addresses.has(tab.url)))?.id;
+}
+
+/** Resolve a native reopen before the debounced group sync has run. Never guess from a title alone. */
+async function openGroupId(card: StashedGroup, saved: StashedGroup[]): Promise<number | undefined> {
+  const links = await liveGroupsItem.getValue();
+  const linked = links[card.id];
+  if (linked !== undefined && (await chrome.tabs.query({ groupId: linked })).length) return linked;
+  const detached = await detachedGroupsItem.getValue();
+  const excluded = new Set([...Object.keys(links), ...detached]);
+  if (detached.includes(card.id) || !card.title) return;
+  excluded.delete(card.id);
+  const matches: number[] = [];
+  for (const group of await chrome.tabGroups.query({ title: card.title, color: card.color as chrome.tabGroups.Color })) {
+    if (Object.values(links).includes(group.id)) continue;
+    const tabs = await chrome.tabs.query({ groupId: group.id });
+    if (tabs.some((tab) => tab.incognito)) continue;
+    if (completeMatch(snapshotGroup(group, tabs), saved, excluded) === card.id) matches.push(group.id);
+  }
+  if (matches.length === 1) {
+    await linkGroup(card.id, matches[0]!);
+    return matches[0];
+  }
+}
+
+/** Move the clicked tab to an open group, or append its URL to a closed shelf card without opening it. */
+export function addToGroup(tabId: number, destination: string): Promise<CommandResult> {
+  return serialReported(async () => {
+    const tab = await chrome.tabs.get(tabId);
+    if (tab.incognito) return fail(t('err.incognito'));
+    const url = tab.pendingUrl || tab.url;
+    if (!isStashableUrl(url)) return fail(t('err.cantStashTab'));
+    const saved = await stashedGroupsItem.getValue();
+    let groupId: number | undefined;
+    let savedId: string | undefined;
+    if (destination.startsWith('saved:')) {
+      const card = saved.find((item) => item.id === destination.slice(6));
+      if (!card) return fail(t('err.groupDeleted'));
+      savedId = card.id;
+      groupId = await openGroupId(card, saved);
+    } else if (/^live:\d+$/.test(destination)) {
+      groupId = Number(destination.slice(5));
+      const links = await liveGroupsItem.getValue();
+      savedId = Object.keys(links).find((id) => links[id] === groupId);
+    } else return fail(t('err.groupClosed'));
+
+    if (groupId !== undefined) {
+      const members = await chrome.tabs.query({ groupId });
+      if (!members.length) return fail(t('err.groupClosed'));
+      if (members.some((item) => item.incognito)) return fail(t('err.incognito'));
+      if (tab.groupId !== groupId) await chrome.tabs.group({ groupId, tabIds: [tabId] });
+    }
+    if (savedId !== undefined) {
+      let missing = false;
+      await updateItem(stashedGroupsItem, (list) => {
+        const card = list.find((item) => item.id === savedId);
+        if (!card) { missing = true; return list; }
+        if (card.tabs.some((item) => isSamePage(item.url, url) || item.url === url)) return list;
+        return saveGroup(list, { ...card, savedAt: Date.now(), tabs: [...card.tabs, { url, title: tab.title || url }] });
+      });
+      if (missing) return fail(t('err.groupDeleted'));
+      void rememberTabIcons([tab]);
+    }
+    return { ok: true };
+  });
+}
+
 /** Save a tab group (title, color, tabs) to the shelf; optionally close its tabs (`closeTab` overrides the setting once). */
 export function stashGroup(groupId?: number, closeTab?: boolean): Promise<CommandResult> {
   return serialReported(async () => {
@@ -260,7 +332,16 @@ export function stashGroup(groupId?: number, closeTab?: boolean): Promise<Comman
 
     // A group restored from the shelf updates its own card instead of adding a duplicate.
     const live = await liveGroupsItem.getValue();
-    const existingId = Object.keys(live).find((savedId) => live[savedId] === id);
+    let existingId = Object.keys(live).find((savedId) => live[savedId] === id);
+    if (!existingId && group.title) {
+      // Chrome can reopen a group with a new id before the delayed sync drops the old one.
+      const candidate = completeMatch(snapshotGroup(group, tabs), await stashedGroupsItem.getValue(),
+        new Set(await detachedGroupsItem.getValue()));
+      if (candidate) {
+        const previous = live[candidate];
+        if (previous === undefined || !(await chrome.tabs.query({ groupId: previous })).length) existingId = candidate;
+      }
+    }
     const saved: StashedGroup = {
       id: existingId ?? newId(),
       title: group.title ?? '', // an unnamed group stays unnamed; the shelf words it in the current language
@@ -297,13 +378,20 @@ export function stashGroup(groupId?: number, closeTab?: boolean): Promise<Comman
 }
 
 /** Open a stashed group as a real Chrome tab group with its saved title and color. */
-export function restoreGroup(savedId: string): Promise<CommandResult> {
+export function restoreGroup(savedId: string, mode: 'ask' | 'tabs' | 'group' = 'group'): Promise<CommandResult> {
   return serial(async () => {
-    const saved = (await stashedGroupsItem.getValue()).find((g) => g.id === savedId);
+    const cards = await stashedGroupsItem.getValue();
+    const saved = cards.find((g) => g.id === savedId);
     if (!saved) return fail(t('err.groupDeleted'));
 
     // Already open: just bring it forward.
-    const liveId = (await liveGroupsItem.getValue())[savedId];
+    let liveId: number | undefined;
+    try {
+      liveId = await openGroupId(saved, cards);
+    } catch (error) {
+      void logError('restore-group', error);
+      return fail(t('err.restoreFailed'));
+    }
     if (liveId !== undefined) {
       const open = await chrome.tabs.query({ groupId: liveId }).catch(() => []);
       const first = open[0];
@@ -324,6 +412,7 @@ export function restoreGroup(savedId: string): Promise<CommandResult> {
     const urls = stashable.filter((url) => !(import.meta.env.FIREFOX && /^file:/i.test(url)));
     if (urls.length === 0) return fail(t('err.groupEmpty'));
 
+    if (mode === 'ask') return { ok: true, chooseGroupMode: true };
     const created: number[] = [];
     try {
       let windowId = await pickNormalWindow();
@@ -342,6 +431,7 @@ export function restoreGroup(savedId: string): Promise<CommandResult> {
           created.push(tab.id);
         }
       }
+      if (mode === 'tabs') return { ok: true };
       const [head, ...rest] = created;
       if (head === undefined) throw new Error('nothing was opened');
       const groupId: number = await chrome.tabs.group({ tabIds: [head, ...rest], createProperties: { windowId } });
@@ -382,6 +472,8 @@ export function syncLiveGroups(now: number = Date.now()): Promise<void> {
     );
 
     const snapshots = new Map<string, GroupSnapshot>();
+    const candidates = new Map<string, { id: number; snapshot: GroupSnapshot } | null>();
+    const excluded = new Set([...Object.keys(links), ...detachedIds]);
     for (const group of open) {
       const tabs = await chrome.tabs.query({ groupId: group.id }).catch(() => []);
       if (tabs.length === 0 || tabs.some((tab) => tab.incognito)) continue; // private tabs never reach the shelf
@@ -390,18 +482,19 @@ export function syncLiveGroups(now: number = Date.now()): Promise<void> {
       // Still loading (a restore just opened it): the card waits, the end of the load asks again (background.ts).
       if (isLoading(tabs)) continue;
       if (savedId === undefined) {
-        savedId = findSavedGroup(snapshot, saved, new Set([...Object.keys(links), ...detachedIds]));
+        savedId = completeMatch(snapshot, saved, excluded);
         if (savedId === undefined) continue;
-        // Session detachment is lost on restart. A guessed link must never discard saved addresses.
-        const card = saved.find((item) => item.id === savedId)!;
-        const addresses = new Set(snapshot.tabs.map((tab) => tab.url));
-        if (card.tabs.some((tab) => !addresses.has(tab.url))) continue;
-        links[savedId] = group.id;
-      }
-      snapshots.set(savedId, snapshot);
+        // Two open copies of the same native group are ambiguous until the user picks one.
+        candidates.set(savedId, candidates.has(savedId) ? null : { id: group.id, snapshot });
+      } else snapshots.set(savedId, snapshot);
       void rememberTabIcons(tabs);
     }
 
+    for (const [savedId, candidate] of candidates) {
+      if (!candidate) continue;
+      links[savedId] = candidate.id;
+      snapshots.set(savedId, candidate.snapshot);
+    }
     const changed = saved.some((group) => {
       const snapshot = snapshots.get(group.id);
       return snapshot !== undefined && syncedGroup(group, snapshot, now) !== undefined;

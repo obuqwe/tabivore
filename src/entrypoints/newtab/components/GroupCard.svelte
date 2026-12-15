@@ -79,8 +79,14 @@
 
   const hidden = $derived(Math.max(0, group.tabs.length - MAX_ICONS));
 
-  async function open() {
-    const result = await command({ type: 'restore-group', id: group.id });
+  let choosing = $state(false);
+  let opening = $state(false);
+  async function open(mode?: 'tabs' | 'group') {
+    if (opening) return;
+    opening = true;
+    const result = await command({ type: 'restore-group', id: group.id, mode });
+    opening = false;
+    choosing = !!result.chooseGroupMode;
     if (!result.ok) onerror(result.error || t('err.generic'));
   }
 
@@ -124,7 +130,6 @@
   const pin = () => void saveOrNotify(() => updateItem(stashedGroupsItem, (list) => setPinned(list, group.id, !group.pinned)));
 
   /** Open the links the search found, in background tabs (the whole group opens with the Open button). */
-  let opening = false;
   async function openFound() {
     if (opening) return;
     opening = true;
@@ -265,8 +270,17 @@
       {#if searching && rows.length > 0}
         <button onclick={openFound}>{t('group.openFound', rows.length)}</button>
       {/if}
-      <button data-act="open" aria-label={t('entry.groupOpen', groupName)} onclick={open}>{t('common.open')}</button>
+      <button data-act="open" aria-label={t('entry.groupOpen', groupName)} disabled={opening} onclick={() => void open()}>{t('common.open')}</button>
     </div>
+
+    {#if choosing}
+      <div class="head choice">
+        <p>{t('group.chooseMode')}</p>
+        <button class="primary" disabled={opening} onclick={() => void open('tabs')}>{t('group.asTabs')}</button>
+        <button disabled={opening} onclick={() => void open('group')}>{t('group.asNew')}</button>
+        <button onclick={() => (choosing = false)}>{t('common.cancel')}</button>
+      </div>
+    {/if}
 
     <!-- Always drawn and folded by its own height and opacity, so the icons stay where they are while the list opens. -->
     <div class="fold" class:shut={showList} inert={showList} aria-hidden={showList}>
@@ -336,6 +350,7 @@
   .body { flex: 1; min-width: 0; padding: 10px 12px; }
   /* Wraps instead of overflowing when the window is narrow or the text is enlarged. */
   .head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .choice p { width: 100%; margin: 6px 0 0; }
   .heading { flex: 1 1 8rem; min-width: 0; display: flex; margin: 0; font-size: inherit; }
   .title { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; border: 0; padding: 2px 4px; margin-left: -4px; font-size: 16px; font-weight: 800; text-align: left; }
   .chevron { display: inline-flex; flex: none; transition: transform 0.18s ease; }

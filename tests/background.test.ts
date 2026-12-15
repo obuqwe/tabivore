@@ -3,15 +3,15 @@ import type { ContentMessage, UiMessage } from '../src/lib/messages';
 
 const mocks = vi.hoisted(() => ({
   sync: vi.fn(async () => {}), title: vi.fn(async () => {}), locale: vi.fn(async () => {}),
-  stashTab: vi.fn(async () => ({ ok: true })), badge: false,
+  addToGroup: vi.fn(), stashTab: vi.fn(async () => ({ ok: true })), badge: false,
 }));
 vi.mock('../src/lib/stash', () => ({
-  syncArchiveAlarm: async () => {}, BADGE_ALARM: 'badge', syncLiveGroups: mocks.sync, stashTab: mocks.stashTab,
+  addToGroup: mocks.addToGroup, syncArchiveAlarm: async () => {}, BADGE_ALARM: 'badge', syncLiveGroups: mocks.sync, stashTab: mocks.stashTab,
 }));
 vi.mock('../src/lib/tabs', () => ({ syncFromTabs: async () => {} }));
 vi.mock('../src/lib/locale-prefs', () => ({ ensureLocale: mocks.locale }));
 vi.mock('../src/lib/action', () => ({ syncActionTitle: mocks.title }));
-vi.mock('../src/lib/menus', () => ({ applyPrefs: async () => {} }));
+vi.mock('../src/lib/menus', () => ({ watchMenus: vi.fn(), applyPrefs: async () => {} }));
 vi.mock('../src/lib/storage', () => ({ loadSettings: async () => ({}), watchSettings: vi.fn() }));
 vi.mock('../src/lib/gesture-log', () => ({ traceGesture: vi.fn() }));
 vi.mock('../src/lib/error-log', () => ({ logError: vi.fn(), installErrorLogging: vi.fn() }));
@@ -110,4 +110,10 @@ it('does not send link-copied or load locale when copy-link runs on an unscripta
   await vi.advanceTimersByTimeAsync(0);
   expect(sendMessage).toHaveBeenCalledTimes(1);
   expect(mocks.locale).not.toHaveBeenCalled();
+});
+
+it('passes the right-clicked tab to the group command', async () => {
+  events.menu.emit({ menuItemId: 'add-to-group:saved:p' }, { id: 19, incognito: false });
+  expect(mocks.addToGroup).toHaveBeenCalledWith(19, 'saved:p');
+  expect(mocks.stashTab).not.toHaveBeenCalled();
 });

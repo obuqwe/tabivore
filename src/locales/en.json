@@ -34,6 +34,9 @@
     "atEnd": "$1: already last"
   },
   "menu": {
+    "addToGroup": "Add tab to group",
+    "openGroup": "Open · $1",
+    "shelfGroup": "Shelf · $1",
     "stashTab": "Stash tab",
     "stashQuote": "Stash with quote…",
     "stashLink": "Stash link",
@@ -224,6 +227,9 @@
     "noTabs": "Stashed tabs, quotes and notes will appear here."
   },
   "group": {
+    "chooseMode": "If Chrome saved this group, open it from the bookmarks bar. Creating a new group will make another copy.",
+    "asTabs": "Open without grouping",
+    "asNew": "Create new group",
     "name": "Group name",
     "rename": "Rename group",
     "delete": "Delete group",

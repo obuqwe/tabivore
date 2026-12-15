@@ -34,6 +34,9 @@
     "atEnd": "$1: ya es el último"
   },
   "menu": {
+    "addToGroup": "Añadir pestaña al grupo",
+    "openGroup": "Abierto · $1",
+    "shelfGroup": "Estante · $1",
     "stashTab": "Apartar pestaña",
     "stashQuote": "Apartar con cita…",
     "stashLink": "Apartar enlace",
@@ -224,6 +227,9 @@
     "noTabs": "Las pestañas apartadas, citas y notas aparecerán aquí."
   },
   "group": {
+    "chooseMode": "Si Chrome guardó el grupo, ábrelo desde la barra de marcadores. Crear otro grupo hará una copia.",
+    "asTabs": "Abrir sin agrupar",
+    "asNew": "Crear otro grupo",
     "name": "Nombre del grupo",
     "rename": "Cambiar nombre del grupo",
     "delete": "Eliminar grupo",
