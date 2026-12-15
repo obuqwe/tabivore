@@ -121,11 +121,12 @@
   /** Entries whose quotes and notes are shown in full; the rest show a one-line preview. */
   let opened = $state<string[]>([]);
   /** The note being written: one annotation of a tab by position, or a new one ('new'). */
-  type Editing = { id: string; at: number | 'new'; original: string; quote: string | undefined };
+  type Editing = { id: string; at: number | 'new'; savedIndex?: number; original: string; quote: string | undefined };
   let editing = $state<Editing | null>(null);
   let saving = $state(false);
   let draft = $state('');
   let error = $state('');
+  let draftOutside = $state(false);
   let linkEditing = $state<string | null>(null);
   /** Ids of the tab being dragged and of the tab under the pointer. */
   let dragFrom = $state<string | null>(null);
@@ -230,6 +231,7 @@
     editing = { id, at, original: annotation?.note ?? '', quote: annotation?.quote };
     draft = annotation?.note ?? '';
     error = '';
+    draftOutside = false;
     if (!opened.includes(id)) opened = [...opened, id];
   }
 
@@ -237,6 +239,31 @@
   function isEditorShown(ed: Editing): boolean {
     const tab = shown.find((x) => x.id === ed.id);
     return !!tab && (ed.at === 'new' || ed.at < (tab.annotations?.length ?? 0));
+  }
+
+  function closeEditor() {
+    editing = null;
+    draft = '';
+    error = '';
+    draftOutside = false;
+  }
+
+  /** Keep the text attached to its card when possible; if the target is gone, show a copyable draft outside it. */
+  function keepDraft(current: Editing, text: string, message: string): false {
+    if (editing !== current) {
+      editing = current;
+      draft = text;
+    }
+    error = message;
+    const outside = !isEditorShown(current);
+    const announce = outside && !draftOutside;
+    draftOutside = outside;
+    if (outside) {
+      if (announce) notifyFailure(message);
+    } else if (!opened.includes(current.id)) {
+      opened = [...opened, current.id];
+    }
+    return false;
   }
 
   /**
@@ -249,41 +276,50 @@
     if (!current || saving) return false;
     saving = true;
     const text = draft;
-    /** Open the editor again with the text: a click on another pencil meanwhile must not have taken it away. */
-    const keep = (message: string): false => {
-      // An editor that cannot be drawn again would hold the text and the message out of sight: say it instead.
-      if (!isEditorShown(current)) {
-        if (editing === current) editing = null;
-        notifyFailure(message);
-        return false;
-      }
-      editing = current;
-      draft = text;
-      error = message;
-      if (!opened.includes(current.id)) opened = [...opened, current.id];
-      return false;
-    };
+    const target = current.savedIndex ?? current.at;
+    let addedIndex: number | undefined;
     const outcome = { status: 'missing' as 'ok' | 'missing' | 'changed' };
     try {
       await updateItem(stashedTabsItem, (list) => {
-        const result = applyNoteEdit(list, current.id, current.at, current.quote, text);
+        if (current.savedIndex !== undefined) {
+          const saved = list.find((tab) => tab.id === current.id)?.annotations?.[current.savedIndex];
+          if (saved?.note !== current.original.trim()) {
+            outcome.status = 'changed';
+            return list;
+          }
+        }
+        const result = applyNoteEdit(list, current.id, target, current.quote, text);
+        if (target === 'new' && text.trim() && result.status === 'ok') {
+          const annotations = result.list.find((tab) => tab.id === current.id)?.annotations;
+          if (annotations?.length) addedIndex = annotations.length - 1;
+        }
         outcome.status = result.status;
         return result.list;
       });
     } catch (e) {
       void logError('newtab', e);
-      return keep(describeSaveError(e));
+      return keepDraft(current, text, describeSaveError(e));
     } finally {
       saving = false;
     }
     if (outcome.status === 'missing') {
-      if (editing === current) editing = null;
+      if (editing === current && draft.trim() !== '' && draft !== current.original) {
+        return keepDraft(current, text, t('note.changed'));
+      }
+      if (editing === current) closeEditor();
       notifyFailure(t('note.changed'));
       return false;
     }
-    if (outcome.status !== 'ok') return keep(t('note.changed'));
-    // A click on another pencil may have opened a different editor meanwhile: leave that one open.
-    if (editing === current) editing = null;
+    if (outcome.status !== 'ok') return keepDraft(current, text, t('note.changed'));
+    // The card may be deleted after the write but before this continuation runs: keep its text copyable.
+    if (editing === current && !isEditorShown(current)) return keepDraft(current, text, t('note.changed'));
+    // A click on another pencil, or text typed during a slow write, may have left a newer draft open.
+    if (editing === current && draft === text) closeEditor();
+    else if (editing === current) {
+      // Keep the textarea focused. A second save updates the note just created instead of appending one.
+      current.original = text;
+      if (addedIndex !== undefined) current.savedIndex = addedIndex;
+    }
     announce(t('note.saved'));
     return true;
   }
@@ -295,21 +331,19 @@
   function leaveEditor() {
     if (!editing) return;
     if (!unsaved()) {
-      editing = null;
+      closeEditor();
       return;
     }
     void saveNote();
   }
 
   $effect(() => {
-    if (!editing) return;
+    if (!editing || draftOutside) return;
     if (!isEditorShown(editing)) {
       // A save already on its way reports its own outcome: no second message for the same text.
-      if (unsaved() && !saving) {
-        if (tabs.value.some((tab) => tab.id === editing?.id)) void saveNote();
-        else notifyFailure(t('note.changed'));
-      }
-      editing = null;
+      if (saving) return;
+      if (unsaved()) keepDraft(editing, draft, t('note.changed'));
+      else closeEditor();
       return;
     }
     const onDown = (event: PointerEvent) => {
@@ -354,7 +388,7 @@
     if (await deleteAnnotation(id, at, annotation)) editing = editingAfterRemoval(editing, id, at);
   };
 
-  const isEditing = (id: string, at: number | 'new') => editing?.id === id && editing.at === at;
+  const isEditing = (id: string, at: number | 'new') => !draftOutside && editing?.id === id && editing.at === at;
 
   /** Moves the keyboard focus into the list of groups when it opens (only the first button asks). */
   const focusFirst = (node: HTMLElement) => {
@@ -376,7 +410,7 @@
       placeholder={t('note.placeholder')}
       aria-label={t('note.label')}
       onkeydown={(e) => {
-        if (e.key === 'Escape') editing = null;
+        if (e.key === 'Escape') closeEditor();
         if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
           e.preventDefault();
           if (!e.repeat) void saveNote();
@@ -386,7 +420,7 @@
     {#if error}<p class="error" role="alert">{error}</p>{/if}
     <div class="actions">
       <span class="muted">{t('stashed.counter', draft.length, NOTE_MAX, submitKeyLabel())}</span>
-      <button onclick={() => (editing = null)}>{t('common.cancel')}</button>
+      <button onclick={closeEditor}>{t('common.cancel')}</button>
       <button class="primary" disabled={saving} onclick={saveNote}>{t('common.save')}</button>
     </div>
   </div>
@@ -625,6 +659,16 @@
   </div>
 {/if}
 
+{#if draftOutside && editing}
+  <section class="draft-outside" aria-label={t('note.label')}>
+    <textarea readonly value={draft} aria-label={t('note.label')}></textarea>
+    {#if error}<p class="error" role="alert">{error}</p>{/if}
+    <div class="actions">
+      <button onclick={closeEditor}>{t('common.cancel')}</button>
+    </div>
+  </section>
+{/if}
+
 {#each tabs.value.filter((x) => x.id === linkEditing) as tab (tab.id)}
   <LinkDialog link={{ url: tab.url, title: tab.title }} onsave={(link) => saveLink(tab.id, link)} oncancel={() => (linkEditing = null)} />
 {/each}
@@ -682,6 +726,7 @@
   .chip { flex: none; border: 1px solid var(--border-strong); border-radius: 10px; padding: 0 7px; font-size: 12px; }
   .preview { min-width: 0; color: var(--secondary); }
   .quote, .note, .editor { margin: 0 8px 8px 42px; }
+  .draft-outside { display: grid; gap: 6px; margin: 8px 8px 8px 42px; }
   .mover { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 8px 8px 42px; font-size: 14px; }
   .mover button { padding: 2px 9px; }
   .quote {

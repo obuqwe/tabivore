@@ -145,6 +145,22 @@ function closeTabs(windowId: number, tabIds: number[]): Promise<number[]> {
   return closeInWindow(windowId, (tabs) => tabs.filter((tab) => tab.id !== undefined && tabIds.includes(tab.id)), 'stash');
 }
 
+/** Remember that a full card is not tied to a partial live group, and drop any stale tie to it. */
+async function detachGroup(savedId: string): Promise<void> {
+  await updateItem(detachedGroupsItem, (ids) => (ids.includes(savedId) ? ids : [...ids, savedId]));
+  await updateItem(liveGroupsItem, (live) => {
+    if (!(savedId in live)) return live;
+    const { [savedId]: _old, ...rest } = live;
+    return rest;
+  });
+}
+
+/** Tie a complete live group to its card; an explicit restore or stash makes it eligible again. */
+async function linkGroup(savedId: string, groupId: number): Promise<void> {
+  await updateItem(liveGroupsItem, (live) => (live[savedId] === groupId ? live : { ...live, [savedId]: groupId }));
+  await updateItem(detachedGroupsItem, (ids) => (ids.includes(savedId) ? ids.filter((id) => id !== savedId) : ids));
+}
+
 export interface StashExtras {
   note?: string;
   quote?: string;
@@ -260,14 +276,21 @@ export function stashGroup(groupId?: number, closeTab?: boolean): Promise<Comman
     void rememberTabIcons(tabs);
 
     if (await shouldClose(closeTab)) {
-      // Tabs that cannot be stashed (browser pages), or that would not close, keep the group alive: keep the link too.
+      // Tabs that cannot be stashed (browser pages), or that would not close, keep the group open.
       const closed = await closeTabs(group.windowId, tabs.map((tab) => tab.id!));
       const allClosed = tabs.length === inGroup.length && closed.length === tabs.length;
       if (existingId && allClosed) await updateItem(liveGroupsItem, ({ [existingId]: _gone, ...rest }) => rest);
-      else if (!allClosed) await updateItem(liveGroupsItem, (current) => ({ ...current, [saved.id]: id }));
+      else if (!allClosed) {
+        // A failed close can leave the entire group intact. Only keep syncing a verified complete group.
+        const remaining = closed.length ? [] : await chrome.tabs.query({ groupId: id }).catch(() => []);
+        const remainingUrls = new Map(remaining.map((tab) => [tab.id, tab.url || tab.pendingUrl]));
+        if (tabs.every((tab) => remainingUrls.get(tab.id) === (tab.url || tab.pendingUrl))) {
+          await linkGroup(saved.id, id);
+        } else await detachGroup(saved.id);
+      }
     } else {
       // Still open: tie the card to this group so stashing again updates it and "Открыть" finds it.
-      await updateItem(liveGroupsItem, (current) => ({ ...current, [saved.id]: id }));
+      await linkGroup(saved.id, id);
     }
     return { ok: true };
   });
@@ -297,9 +320,8 @@ export function restoreGroup(savedId: string): Promise<CommandResult> {
     }
 
     // Firefox does not let an extension open file:// pages, so a group of only those has nothing to open there.
-    const urls = saved.tabs
-      .map((tab) => tab.url)
-      .filter((url) => isStashableUrl(url) && !(import.meta.env.FIREFOX && /^file:/i.test(url)));
+    const stashable = saved.tabs.map((tab) => tab.url).filter(isStashableUrl);
+    const urls = stashable.filter((url) => !(import.meta.env.FIREFOX && /^file:/i.test(url)));
     if (urls.length === 0) return fail(t('err.groupEmpty'));
 
     const created: number[] = [];
@@ -324,8 +346,9 @@ export function restoreGroup(savedId: string): Promise<CommandResult> {
       if (head === undefined) throw new Error('nothing was opened');
       const groupId: number = await chrome.tabs.group({ tabIds: [head, ...rest], createProperties: { windowId } });
       await chrome.tabGroups.update(groupId, { title: saved.title, color: saved.color });
-      // Only a group that really exists is remembered as live.
-      await updateItem(liveGroupsItem, (live) => ({ ...live, [savedId]: groupId }));
+      // A partial restore keeps the full card. Sync must neither overwrite the skipped links nor reattach it.
+      if (urls.length === stashable.length) await linkGroup(savedId, groupId);
+      else await detachGroup(savedId);
     } catch (error) {
       void logError('restore-group', error);
       await Promise.all(created.map((id) => chrome.tabs.remove(id).catch(() => {})));
@@ -350,11 +373,12 @@ export function syncLiveGroups(now: number = Date.now()): Promise<void> {
     const open = await chrome.tabGroups.query({}).catch(() => undefined);
     if (!open) return;
     const detached = await detachedGroupsItem.getValue();
+    const detachedIds = new Set(detached);
     const openIds = new Set(open.map((group) => group.id));
     const savedIds = new Set(saved.map((group) => group.id));
-    // Ties to groups that closed, or to cards that were deleted, are dropped.
+    // Ties to groups that closed, deleted cards, or incomplete groups are dropped.
     const links: Record<string, number> = Object.fromEntries(
-      Object.entries(live).filter(([savedId, groupId]) => openIds.has(groupId) && savedIds.has(savedId)),
+      Object.entries(live).filter(([savedId, groupId]) => openIds.has(groupId) && savedIds.has(savedId) && !detachedIds.has(savedId)),
     );
 
     const snapshots = new Map<string, GroupSnapshot>();
@@ -366,8 +390,12 @@ export function syncLiveGroups(now: number = Date.now()): Promise<void> {
       // Still loading (a restore just opened it): the card waits, the end of the load asks again (background.ts).
       if (isLoading(tabs)) continue;
       if (savedId === undefined) {
-        savedId = findSavedGroup(snapshot, saved, new Set([...Object.keys(links), ...detached]));
+        savedId = findSavedGroup(snapshot, saved, new Set([...Object.keys(links), ...detachedIds]));
         if (savedId === undefined) continue;
+        // Session detachment is lost on restart. A guessed link must never discard saved addresses.
+        const card = saved.find((item) => item.id === savedId)!;
+        const addresses = new Set(snapshot.tabs.map((tab) => tab.url));
+        if (card.tabs.some((tab) => !addresses.has(tab.url))) continue;
         links[savedId] = group.id;
       }
       snapshots.set(savedId, snapshot);

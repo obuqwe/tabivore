@@ -52,18 +52,24 @@ async function editor() {
   type(document.querySelector('textarea')!, 'draft');
 }
 
-it('releases the editor after an external deletion with a draft', async () => {
+it('keeps an externally deleted card draft outside the card so it can be copied', async () => {
   await editor();
   publish([tab('b')]);
   expect(store.failure).toHaveBeenCalledOnce();
+  const kept = document.querySelector<HTMLTextAreaElement>('.draft-outside textarea');
+  expect(kept?.value).toBe('draft');
+  expect(kept?.hasAttribute('readonly')).toBe(true);
+  expect(kept?.closest('[data-shelf-id]')).toBeNull();
+
+  document.querySelector<HTMLButtonElement>('.draft-outside button')!.click();
+  flushSync();
   button('addNote', 'b').click();
   flushSync();
   expect(document.querySelector('[data-shelf-id="b"] textarea')).toBeTruthy();
 });
 
-it('releases the editor when its annotation is deleted elsewhere while the tab stays', async () => {
+it('keeps the draft outside the card when its annotation is deleted elsewhere', async () => {
   store.tabs[0]!.annotations = [{ note: 'original' }];
-  store.update.mockImplementationOnce(async (_item, transform) => { transform(store.tabs); });
   component = mount(StashedTabs, { target: document.body });
   await vi.waitFor(() => expect(document.querySelector('.peek')).toBeTruthy());
   document.querySelector<HTMLButtonElement>('.peek')!.click();
@@ -75,7 +81,12 @@ it('releases the editor when its annotation is deleted elsewhere while the tab s
   await vi.waitFor(() => expect(store.failure).toHaveBeenCalledOnce());
   await tick();
   expect(store.failure).toHaveBeenCalledOnce();
-  expect(document.querySelector('textarea')).toBeNull();
+  const kept = document.querySelector<HTMLTextAreaElement>('.draft-outside textarea');
+  expect(kept?.value).toBe('changed elsewhere');
+  expect(kept?.closest('[data-shelf-id]')).toBeNull();
+
+  document.querySelector<HTMLButtonElement>('.draft-outside button')!.click();
+  flushSync();
   button('addNote', 'b').click();
   flushSync();
   expect(document.querySelector('[data-shelf-id="b"] textarea')).toBeTruthy();
@@ -94,6 +105,49 @@ it('submits one new note while the storage lock is busy', async () => {
   finish();
   await tick();
   expect(store.tabs[0]!.annotations).toEqual([{ note: 'draft' }]);
+});
+
+it('keeps text added while a slow note write is still running', async () => {
+  await editor();
+  let finish!: () => void;
+  store.update.mockImplementationOnce((_item, transform) => new Promise<void>((resolve) => {
+    finish = () => { publish(transform(store.tabs)); resolve(); };
+  }));
+  const save = document.querySelector<HTMLButtonElement>('.editor .primary')!;
+  const input = document.querySelector<HTMLTextAreaElement>('.editor textarea')!;
+  save.click();
+  flushSync();
+
+  type(input, 'draft with a later addition');
+  finish();
+  await tick();
+  flushSync();
+
+  expect(document.querySelector<HTMLTextAreaElement>('[data-shelf-id="a"] .editor textarea')?.value)
+    .toBe('draft with a later addition');
+  store.update.mockImplementationOnce(async (_item, transform) => publish(transform(store.tabs)));
+  document.querySelector<HTMLButtonElement>('.editor .primary')!.click();
+  await tick();
+  expect(store.tabs[0]!.annotations).toEqual([{ note: 'draft with a later addition' }]);
+});
+
+it('keeps the draft if its card disappears during a slow note write', async () => {
+  await editor();
+  let finish!: () => void;
+  store.update.mockImplementationOnce((_item, transform) => new Promise<void>((resolve) => {
+    finish = () => {
+      publish(transform([tab('b')]));
+      resolve();
+    };
+  }));
+  document.querySelector<HTMLButtonElement>('.editor .primary')!.click();
+  publish([tab('b')]);
+  finish();
+  await tick();
+  flushSync();
+
+  expect(document.querySelector<HTMLTextAreaElement>('.draft-outside textarea')?.value).toBe('draft');
+  expect(store.failure).toHaveBeenCalledOnce();
 });
 
 it('uses the rendered annotation for deletion and keeps its editor after a failed delete', async () => {

@@ -43,7 +43,7 @@
   let access = $state<boolean | undefined>();
   let suggestions = $state<HistorySuggestion[]>([]);
   let active = $state(-1);
-  let timer: ReturnType<typeof setTimeout>;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   let searchId = 0;
   let titleId = 0;
 
@@ -59,7 +59,9 @@
     untrack(() => {
       if (url) void findKnownTitle();
     });
-    return () => clearTimeout(timer);
+    return () => {
+      if (timer !== undefined) clearTimeout(timer);
+    };
   });
 
   function clearSuggestions() {
@@ -73,11 +75,21 @@
     searchId++;
     knownTitle = undefined;
     error = '';
-    clearTimeout(timer);
+    if (timer !== undefined) clearTimeout(timer);
     timer = setTimeout(() => {
+      timer = undefined;
       void search();
       void findKnownTitle();
     }, 120);
+  }
+
+  /** A blur cancels suggestions still waiting to appear, but not the title lookup scheduled with them. */
+  function onAddressBlur() {
+    clearSuggestions();
+    if (timer === undefined) return;
+    clearTimeout(timer);
+    timer = undefined;
+    void findKnownTitle();
   }
 
   async function findKnownTitle() {
@@ -178,7 +190,7 @@
           bind:value={url}
           oninput={onAddressInput}
           onkeydown={onAddressKeydown}
-          onblur={clearSuggestions}
+          onblur={onAddressBlur}
           placeholder="github.com"
           autocomplete="off"
           role="combobox"

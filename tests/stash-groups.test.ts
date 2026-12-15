@@ -4,10 +4,11 @@ import type { StashedGroup } from '../src/lib/shelf';
 const db = vi.hoisted(() => ({
   groups: [] as unknown[],
   live: {} as Record<string, number>,
+  detached: [] as string[],
 }));
 
 vi.mock('../src/lib/shelf-storage', () => {
-  const item = (key: 'groups' | 'live') => ({
+  const item = (key: 'groups' | 'live' | 'detached') => ({
     key,
     getValue: async () => db[key],
   });
@@ -15,8 +16,8 @@ vi.mock('../src/lib/shelf-storage', () => {
     stashedTabsItem: { key: 'tabs', getValue: async () => [] },
     stashedGroupsItem: item('groups'),
     liveGroupsItem: item('live'),
-    detachedGroupsItem: { key: 'detached', getValue: async () => [] },
-    updateItem: async (it: { key: 'groups' | 'live' | 'tabs' }, fn: (v: unknown) => unknown) => {
+    detachedGroupsItem: item('detached'),
+    updateItem: async (it: { key: 'groups' | 'live' | 'tabs' | 'detached' }, fn: (v: unknown) => unknown) => {
       if (it.key === 'tabs') return;
       (db as Record<string, unknown>)[it.key] = fn(db[it.key]);
     },
@@ -47,8 +48,8 @@ const saved: StashedGroup = {
 type Mock = ReturnType<typeof vi.fn>;
 interface ChromeMock {
   windows: { getLastFocused: Mock; getAll: Mock; create: Mock; update: Mock };
-  tabs: { create: Mock; remove: Mock; group: Mock; query: Mock; update: Mock };
-  tabGroups: { update: Mock; get: Mock; TAB_GROUP_ID_NONE: number };
+  tabs: { create: Mock; get: Mock; remove: Mock; group: Mock; query: Mock; update: Mock };
+  tabGroups: { update: Mock; get: Mock; query: Mock; TAB_GROUP_ID_NONE: number };
 }
 let c: ChromeMock;
 let nextTab: number;
@@ -56,6 +57,7 @@ let nextTab: number;
 beforeEach(() => {
   db.groups = [saved];
   db.live = {};
+  db.detached = [];
   nextTab = 100;
   c = {
     windows: {
@@ -66,12 +68,13 @@ beforeEach(() => {
     },
     tabs: {
       create: vi.fn(async () => ({ id: nextTab++ })),
+      get: vi.fn(async (id: number) => ({ id })),
       remove: vi.fn(async () => {}),
       group: vi.fn(async () => 55),
       query: vi.fn(async () => []),
       update: vi.fn(async () => ({})),
     },
-    tabGroups: { update: vi.fn(async () => ({})), get: vi.fn(), TAB_GROUP_ID_NONE: -1 },
+    tabGroups: { update: vi.fn(async () => ({})), get: vi.fn(), query: vi.fn(async () => []), TAB_GROUP_ID_NONE: -1 },
   };
   (globalThis as unknown as { chrome: unknown }).chrome = {
     ...c,
@@ -170,16 +173,17 @@ describe('stashGroup of a live group', () => {
     expect(db.live).toEqual({});
   });
 
-  it('keeps the live link while tabs that cannot be stashed keep the group open', async () => {
+  it('detaches the full card while tabs that cannot be stashed keep the group open', async () => {
     c.tabs.query.mockImplementation(async (q: { groupId?: number; windowId?: number }) =>
       q.groupId === 55 ? [tab(1, 'https://a.example/'), tab(2, 'chrome://settings')] : [{ id: 1 }, { id: 2 }, { id: 3 }],
     );
     expect((await stashGroup(55, true)).ok).toBe(true);
     expect(c.tabs.remove).toHaveBeenCalledWith([1]);
-    expect(db.live).toEqual({ g1: 55 });
+    expect(db.live).toEqual({});
+    expect(db.detached).toEqual(['g1']);
   });
 
-  it('stays saved and keeps the live link when a tab of the group refuses to close', async () => {
+  it('detaches the full card when a tab of the group refuses to close', async () => {
     c.tabs.query.mockImplementation(async (q: { groupId?: number; windowId?: number }) =>
       q.groupId === 55 ? [tab(1, 'https://a.example/'), tab(2, 'https://b.example/')] : [{ id: 1 }, { id: 2 }, { id: 3 }],
     );
@@ -190,17 +194,58 @@ describe('stashGroup of a live group', () => {
     expect(await stashGroup(55, true)).toEqual({ ok: true });
     expect(c.tabs.remove).toHaveBeenCalledWith(1);
     expect((db.groups as StashedGroup[])[0]?.tabs).toHaveLength(2);
+    expect(db.live).toEqual({});
+    expect(db.detached).toEqual(['g1']);
+  });
+
+  it('keeps closed links after a partial close and does not reattach the incomplete group', async () => {
+    const a = tab(1, 'https://a.example/');
+    const b = tab(2, 'https://b.example/');
+    const replacement = { ...tab(3, 'chrome://newtab') };
+    let open = [a, b];
+    db.groups = [{ ...saved, tabs: [{ url: a.url, title: a.title }, { url: b.url, title: b.title }] }];
+    c.tabs.query.mockImplementation(async (query: { groupId?: number; windowId?: number }) =>
+      query.groupId === 55 ? open : [...open, replacement]);
+    c.tabs.get.mockImplementation(async (id: number) => {
+      const found = open.find((item) => item.id === id);
+      if (!found) throw new Error('tab is closed');
+      return found;
+    });
+    c.tabs.remove.mockImplementation(async (ids: number | number[]) => {
+      const list = Array.isArray(ids) ? ids : [ids];
+      if (list.includes(b.id!)) throw new Error('Tabs cannot be edited right now');
+      open = open.filter((item) => !list.includes(item.id!));
+    });
+
+    expect(await stashGroup(55, true)).toEqual({ ok: true });
+    expect((db.groups as StashedGroup[])[0]?.tabs.map((item) => item.url)).toEqual([a.url, b.url]);
+    expect(db.live).toEqual({});
+    expect(db.detached).toEqual(['g1']);
+
+    c.tabGroups.query.mockResolvedValue([{ id: 55, windowId: 1, title: 'Work', color: 'blue' }]);
+    await syncLiveGroups(9);
+    db.detached = []; // session storage is cleared on browser restart
+    await syncLiveGroups(10);
+    expect((db.groups as StashedGroup[])[0]?.tabs.map((item) => item.url)).toEqual([a.url, b.url]);
+    expect(db.live).toEqual({});
+  });
+
+  it('keeps syncing a complete group when no tab closed', async () => {
+    const a = tab(1, 'https://a.example/');
+    c.tabs.query.mockImplementation(async (q) => q.groupId ? [a] : [a, { id: 2 }]);
+    c.tabs.remove.mockRejectedValue(new Error('busy'));
+    expect(await stashGroup(55, true)).toEqual({ ok: true });
     expect(db.live).toEqual({ g1: 55 });
+    expect(db.detached).toEqual([]);
   });
 
   it('stays saved when the window closes before the replacement tab opens', async () => {
-    c.tabs.query.mockImplementation(async (q: { groupId?: number; windowId?: number }) =>
-      q.groupId === 55 ? [tab(1, 'https://a.example/')] : [{ id: 1 }],
-    );
+    c.tabs.query.mockResolvedValueOnce([tab(1, 'https://a.example/')]).mockResolvedValueOnce([{ id: 1 }]).mockResolvedValue([]);
     c.tabs.create.mockRejectedValue(new Error('No window with id: 1.'));
     expect(await stashGroup(55, true)).toEqual({ ok: true });
     expect(c.tabs.remove).not.toHaveBeenCalled();
-    expect(db.live).toEqual({ g1: 55 });
+    expect(db.live).toEqual({});
+    expect(db.detached).toEqual(['g1']);
   });
 });
 
@@ -227,12 +272,29 @@ it('preserves links when the group inventory fails', async () => {
   expect(db.live).toEqual({ g1: 7 });
 });
 
-it('restores web tabs from a mixed file group on Firefox', async () => {
+it('keeps the full mixed file group on Firefox after restoring the web tabs and syncing', async () => {
   vi.stubEnv('FIREFOX', 'true');
   try {
     db.groups = [{ ...saved, tabs: [{ url: 'file:///tmp/a' }, ...saved.tabs] }];
+    c.tabGroups.query.mockResolvedValue([{ id: 55, windowId: 1, title: 'Work', color: 'blue' }]);
+    c.tabs.query.mockResolvedValue([
+      { url: 'https://a.example/', title: 'A', incognito: false },
+      { url: 'https://b.example/', title: 'B', incognito: false },
+    ]);
     expect((await restoreGroup('g1')).ok).toBe(true);
     expect(c.tabs.create.mock.calls.map(([tab]) => tab.url)).toEqual(['https://a.example/', 'https://b.example/']);
+    expect(db.live).toEqual({});
+
+    await syncLiveGroups(9);
+    db.detached = []; // session storage is cleared on browser restart
+    await syncLiveGroups(10);
+    expect((db.groups as StashedGroup[])[0]?.tabs.map((tab) => tab.url)).toEqual([
+      'file:///tmp/a',
+      'https://a.example/',
+      'chrome://settings',
+      'https://b.example/',
+    ]);
+    expect(db.live).toEqual({});
   } finally {
     vi.unstubAllEnvs();
   }
