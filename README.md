@@ -5,7 +5,7 @@
 [![Checks](https://github.com/obuqwe/tabivore/actions/workflows/checks.yml/badge.svg)](https://github.com/obuqwe/tabivore/actions/workflows/checks.yml)
 [![License: MPL 2.0](https://img.shields.io/badge/License-MPL_2.0-brightgreen.svg)](LICENSE)
 
-[Website](https://obukhov.dev/tabivore/) · [Chrome Web Store](https://chromewebstore.google.com/detail/tabivore/pcipdnmiomjaekpdccomhfcddieicppd) · [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/tabivore/) · [Privacy policy](https://obukhov.dev/tabivore/privacy/) · [Build guide](BUILD.md)
+[Website](https://tabivore.obukhov.dev/) · [Chrome Web Store](https://chromewebstore.google.com/detail/tabivore/pcipdnmiomjaekpdccomhfcddieicppd) · [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/tabivore/) · [Privacy policy](https://obukhov.dev/tabivore/privacy/) · [Build guide](BUILD.md)
 
 Follow a link into a new tab, read the page, then swipe back on your trackpad. Tabivore closes the tab and takes you back to the one you came from. A tab you opened yourself stays open.
 
