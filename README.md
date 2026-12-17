@@ -1,6 +1,11 @@
 # Tabivore
 
-[Chrome Web Store](https://chromewebstore.google.com/detail/tabivore/pcipdnmiomjaekpdccomhfcddieicppd) · [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/tabivore/) · [Privacy policy](https://obukhov.dev/tabivore/privacy/) · [Build guide](BUILD.md)
+[![Chrome Web Store](https://img.shields.io/chrome-web-store/v/pcipdnmiomjaekpdccomhfcddieicppd?label=Chrome%20Web%20Store&logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/tabivore/pcipdnmiomjaekpdccomhfcddieicppd)
+[![Firefox Add-ons](https://img.shields.io/amo/v/tabivore?label=Firefox%20Add-ons&logo=firefoxbrowser&logoColor=white)](https://addons.mozilla.org/firefox/addon/tabivore/)
+[![Checks](https://github.com/obuqwe/tabivore/actions/workflows/checks.yml/badge.svg)](https://github.com/obuqwe/tabivore/actions/workflows/checks.yml)
+[![License: MPL 2.0](https://img.shields.io/badge/License-MPL_2.0-brightgreen.svg)](LICENSE)
+
+[Website](https://obukhov.dev/tabivore/) · [Chrome Web Store](https://chromewebstore.google.com/detail/tabivore/pcipdnmiomjaekpdccomhfcddieicppd) · [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/tabivore/) · [Privacy policy](https://obukhov.dev/tabivore/privacy/) · [Build guide](BUILD.md)
 
 Follow a link into a new tab, read the page, then swipe back on your trackpad. Tabivore closes the tab and takes you back to the one you came from. A tab you opened yourself stays open.
 
